@@ -129,6 +129,8 @@ export interface ExtractedDocument {
   pageCount: number | null
   paragraphs: string[]
   uploadedAt: string
+  /** The original .docx, kept so a corrected copy can be written from it. */
+  source: Blob
 }
 
 export interface ActiveTarget {

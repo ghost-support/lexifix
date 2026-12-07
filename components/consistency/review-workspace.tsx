@@ -13,6 +13,7 @@ import {
 } from '@/lib/consistency/metrics'
 import { resetAnalysis, setActiveTarget, useSession } from '@/lib/consistency/store'
 import type { AnalysisResult } from '@/lib/consistency/types'
+import { CorrectedDocxDownload } from './corrected-docx-download'
 import { FindingDetail } from './finding-detail'
 import { FindingsList } from './findings-list'
 import { ManuscriptPreview } from './manuscript-preview'
@@ -31,6 +32,13 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
     (finding) => matchesFilter(finding, filter) && matchesSearch(finding, query),
   )
   const score = consistencyScore(result.findings, result.analyzedWordCount)
+  const selectedIndex = visibleFindings.findIndex((finding) => finding.id === selected?.id)
+
+  function selectNextFinding() {
+    if (visibleFindings.length === 0) return
+    const next = visibleFindings[(selectedIndex + 1) % visibleFindings.length]
+    void setActiveTarget({ findingId: next.id, locationIndex: 0 })
+  }
 
   function exportCsv() {
     const documentName = manuscript?.fileName ?? 'Uploaded manuscript'
@@ -81,13 +89,20 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
         </div>
       </div>
 
+      {manuscript && <CorrectedDocxDownload result={result} manuscript={manuscript} />}
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground" role="status">
             Showing {visibleFindings.length} of {result.findings.length} findings
           </p>
           <FindingsList findings={visibleFindings} selectedId={selected?.id ?? null} />
-          <FindingDetail finding={selected} />
+          <FindingDetail
+            finding={selected}
+            position={selectedIndex + 1}
+            total={visibleFindings.length}
+            onNext={selectNextFinding}
+          />
         </div>
 
         <ManuscriptPreview findings={result.findings} />

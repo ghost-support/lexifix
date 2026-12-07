@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CATEGORY_BY_ID } from '@/lib/consistency/categories'
 import { formatPercent } from '@/lib/consistency/format'
@@ -16,14 +17,30 @@ const DECISIONS: { status: FindingStatus; label: string }[] = [
 
 const CONTEXT_CHARACTERS = 40
 
-export function FindingDetail({ finding }: { finding: Finding | null }) {
+interface FindingDetailProps {
+  finding: Finding | null
+  /** One-based position in the visible list; zero when the selected finding is filtered out. */
+  position: number
+  total: number
+  onNext: () => void
+}
+
+export function FindingDetail({ finding, position, total, onNext }: FindingDetailProps) {
   const { analysis } = useSession()
   const blocks = analysis.result?.blocks ?? []
 
   if (!finding) {
     return (
-      <section aria-label="Finding detail" className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
+      <section
+        aria-label="Finding detail"
+        className="flex flex-col items-start gap-4 rounded-xl border bg-card p-5 text-sm text-muted-foreground"
+      >
         Select a finding to see its explanation, suggested fix, and locations.
+        {total > 0 && (
+          <Button size="sm" onClick={onNext}>
+            Start reviewing
+          </Button>
+        )}
       </section>
     )
   }
@@ -108,6 +125,16 @@ export function FindingDetail({ finding }: { finding: Finding | null }) {
             </Button>
           )
         })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <p className="text-sm text-muted-foreground" role="status">
+          {position > 0 ? `Suggestion ${position} of ${total}` : ''}
+        </p>
+        <Button size="sm" onClick={onNext} disabled={total < 2}>
+          Next suggestion
+          <ChevronRight aria-hidden="true" />
+        </Button>
       </div>
     </section>
   )

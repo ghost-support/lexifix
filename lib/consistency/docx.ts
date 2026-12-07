@@ -75,5 +75,6 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
     pageCount,
     paragraphs,
     uploadedAt: new Date().toISOString(),
+    source: file,
   }
 }

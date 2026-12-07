@@ -59,8 +59,7 @@ export function buildFindingsCsv(findings: Finding[], blocks: DocumentBlock[], d
   return [CSV_COLUMNS.join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\r\n')
 }
 
-export function downloadFile(fileName: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` })
+export function downloadBlob(fileName: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -69,4 +68,8 @@ export function downloadFile(fileName: string, content: string, mimeType: string
   anchor.click()
   anchor.remove()
   URL.revokeObjectURL(url)
+}
+
+export function downloadFile(fileName: string, content: string, mimeType: string) {
+  downloadBlob(fileName, new Blob([content], { type: `${mimeType};charset=utf-8` }))
 }
