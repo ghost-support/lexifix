@@ -73,7 +73,7 @@ export function setPreferences(update: (preferences: EditorialPreferences) => Ed
   return updateSession((session) => ({ ...session, preferences: update(session.preferences) }))
 }
 
-export async function startAnalysis(preferences: EditorialPreferences, documentName: string) {
+export async function startAnalysis(preferences: EditorialPreferences, manuscript: ExtractedDocument) {
   await updateSession((session) => ({
     ...session,
     activeTarget: null,
@@ -85,7 +85,8 @@ export async function startAnalysis(preferences: EditorialPreferences, documentN
     },
   }))
 
-  const result = await consistencyApi.runAnalysis({ documentName, preferences }, (progress) =>
+  const request = { paragraphs: manuscript.paragraphs, wordCount: manuscript.wordCount, preferences }
+  const result = await consistencyApi.runAnalysis(request, (progress) =>
     updateSession((session) => ({ ...session, analysis: { ...session.analysis, progress } })),
   )
 

@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { DEMO_MANUSCRIPT } from '@/lib/consistency/demo/manuscript'
 import { buildBlockSegments, type PreviewMode, type PreviewSegment, type SegmentTone } from '@/lib/consistency/preview'
 import { setActiveTarget, useSession } from '@/lib/consistency/store'
-import type { DemoBlock, Finding } from '@/lib/consistency/types'
+import type { Finding } from '@/lib/consistency/types'
 import { cn } from '@/lib/utils'
 
 const TONE_CLASS: Record<SegmentTone, string> = {
@@ -28,7 +27,8 @@ function locationElementId(findingId: string, locationIndex: number) {
 
 export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
   const [mode, setMode] = useState<PreviewMode>('original')
-  const { activeTarget } = useSession()
+  const { activeTarget, analysis } = useSession()
+  const blocks = analysis.result?.blocks ?? []
   const activeFindingId = activeTarget?.findingId ?? null
   const activeLocationIndex = activeTarget?.locationIndex ?? 0
 
@@ -70,10 +70,9 @@ export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
         aria-label="Manuscript text"
         className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto rounded-xl border bg-card p-6 text-[1.0625rem] leading-relaxed sm:p-8"
       >
-        {DEMO_MANUSCRIPT.map((block) => (
+        {blocks.map((block) => (
           <BlockView
             key={block.id}
-            block={block}
             segments={buildBlockSegments(block, findings, mode)}
             activeFindingId={activeFindingId}
             activeLocationIndex={activeLocationIndex}
@@ -85,27 +84,25 @@ export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
 }
 
 function BlockView({
-  block,
   segments,
   activeFindingId,
   activeLocationIndex,
 }: {
-  block: DemoBlock
   segments: PreviewSegment[]
   activeFindingId: string | null
   activeLocationIndex: number
 }) {
-  const content = segments.map((segment) => (
-    <SegmentView
-      key={segment.key}
-      segment={segment}
-      isActive={segment.findingId === activeFindingId && segment.locationIndex === activeLocationIndex}
-    />
-  ))
-
-  if (block.kind === 'title') return <h3 className="font-serif text-2xl leading-snug text-balance">{content}</h3>
-  if (block.kind === 'heading') return <h4 className="font-serif text-lg font-semibold">{content}</h4>
-  return <p>{content}</p>
+  return (
+    <p>
+      {segments.map((segment) => (
+        <SegmentView
+          key={segment.key}
+          segment={segment}
+          isActive={segment.findingId === activeFindingId && segment.locationIndex === activeLocationIndex}
+        />
+      ))}
+    </p>
+  )
 }
 
 function SegmentView({ segment, isActive }: { segment: PreviewSegment; isActive: boolean }) {

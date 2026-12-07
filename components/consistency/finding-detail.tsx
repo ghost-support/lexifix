@@ -2,10 +2,9 @@
 
 import { Button } from '@/components/ui/button'
 import { CATEGORY_BY_ID } from '@/lib/consistency/categories'
-import { BLOCK_BY_ID, SECTION_TITLES } from '@/lib/consistency/demo/manuscript'
 import { formatPercent } from '@/lib/consistency/format'
 import { occurrenceCount, STATUS_LABEL } from '@/lib/consistency/metrics'
-import { setActiveTarget, setFindingStatus } from '@/lib/consistency/store'
+import { setActiveTarget, setFindingStatus, useSession } from '@/lib/consistency/store'
 import type { Finding, FindingStatus } from '@/lib/consistency/types'
 
 const DECISIONS: { status: FindingStatus; label: string }[] = [
@@ -18,6 +17,9 @@ const DECISIONS: { status: FindingStatus; label: string }[] = [
 const CONTEXT_CHARACTERS = 40
 
 export function FindingDetail({ finding }: { finding: Finding | null }) {
+  const { analysis } = useSession()
+  const blocks = analysis.result?.blocks ?? []
+
   if (!finding) {
     return (
       <section aria-label="Finding detail" className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
@@ -66,7 +68,8 @@ export function FindingDetail({ finding }: { finding: Finding | null }) {
         <h3 className="text-sm font-medium">Locations</h3>
         <ul className="flex flex-col gap-2">
           {finding.locations.map((location, index) => {
-            const block = BLOCK_BY_ID[location.blockId]
+            const block = blocks.find((candidate) => candidate.id === location.blockId)
+            if (!block) return null
             const before = block.text.slice(Math.max(0, location.start - CONTEXT_CHARACTERS), location.start)
             const match = block.text.slice(location.start, location.end)
             const after = block.text.slice(location.end, location.end + CONTEXT_CHARACTERS)
@@ -77,7 +80,7 @@ export function FindingDetail({ finding }: { finding: Finding | null }) {
                   onClick={() => void setActiveTarget({ findingId: finding.id, locationIndex: index })}
                   className="flex w-full flex-col gap-1 rounded-lg border px-3 py-2 text-left text-sm hover:bg-muted"
                 >
-                  <span className="text-xs text-muted-foreground">{SECTION_TITLES[block.sectionId]}</span>
+                  <span className="text-xs text-muted-foreground">Paragraph {block.index + 1}</span>
                   <span className="break-words">
                     …{before}
                     <mark className="rounded-sm bg-accent/25 px-0.5">{match}</mark>

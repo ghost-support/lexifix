@@ -23,14 +23,12 @@ export interface EditorialPreferences {
   }
 }
 
-export interface DemoBlock {
+/** One paragraph of the analyzed document. `index` is zero-based. */
+export interface DocumentBlock {
   id: string
-  kind: 'title' | 'heading' | 'paragraph'
-  sectionId: SectionId
+  index: number
   text: string
 }
-
-export type SectionId = 'abstract' | 'introduction' | 'method' | 'findings' | 'conclusion'
 
 export interface FindingLocation {
   blockId: string
@@ -63,7 +61,7 @@ export type FindingDetails =
       kind: 'abbreviation'
       abbreviation: string
       expandedTerm: string
-      issueType: 'below_threshold' | 'undefined_in_section' | 'inconsistent_form'
+      issueType: 'below_threshold' | 'undefined'
       abstractCount: number
       mainTextCount: number
       thresholdRule: string
@@ -111,6 +109,8 @@ export type StageStatus = 'queued' | 'running' | 'complete'
 
 export interface AnalysisResult {
   findings: Finding[]
+  /** The paragraphs the findings were computed from; locations index into these. */
+  blocks: DocumentBlock[]
   analyzedWordCount: number
   completedAt: string
 }

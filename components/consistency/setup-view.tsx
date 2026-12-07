@@ -8,7 +8,6 @@ import { UploadPanel } from './upload-panel'
 
 export function SetupView() {
   const { document: manuscript, preferences } = useSession()
-  const documentName = manuscript?.fileName ?? 'Sample manuscript'
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -25,11 +24,19 @@ export function SetupView() {
               Run the check
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This demonstration build reports findings from a sample manuscript, so the results do not depend on your
-              upload. Your file&apos;s text and metadata are read in the browser only.
+              {manuscript
+                ? `Checks ${manuscript.fileName} in your browser. The text is not uploaded to a server.`
+                : 'Upload a .docx manuscript to begin. Findings are computed from its text in your browser.'}
             </p>
           </div>
-          <Button size="lg" className="self-start" onClick={() => void startAnalysis(preferences, documentName)}>
+          <Button
+            size="lg"
+            className="self-start"
+            disabled={!manuscript}
+            onClick={() => {
+              if (manuscript) void startAnalysis(preferences, manuscript)
+            }}
+          >
             Run consistency check
           </Button>
         </section>

@@ -24,7 +24,7 @@ const fieldClassName =
 export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
   const [query, setQuery] = useState('')
-  const { activeTarget } = useSession()
+  const { activeTarget, document: manuscript } = useSession()
 
   const selected = result.findings.find((finding) => finding.id === activeTarget?.findingId) ?? null
   const visibleFindings = result.findings.filter(
@@ -33,7 +33,9 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
   const score = consistencyScore(result.findings, result.analyzedWordCount)
 
   function exportCsv() {
-    downloadFile('manuscript-consistency-findings.csv', buildFindingsCsv(result.findings), 'text/csv')
+    const documentName = manuscript?.fileName ?? 'Uploaded manuscript'
+    const csv = buildFindingsCsv(result.findings, result.blocks, documentName)
+    downloadFile('manuscript-consistency-findings.csv', csv, 'text/csv')
   }
 
   return (

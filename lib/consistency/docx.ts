@@ -4,7 +4,6 @@ import type { ExtractedDocument } from './types'
 export const MAX_DOCX_BYTES = 25 * 1024 * 1024
 const WORDPROCESSING_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const EXTENDED_PROPERTIES_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/extended-properties'
-const MAX_STORED_PARAGRAPHS = 500
 
 export class DocumentUploadError extends Error {}
 
@@ -74,7 +73,7 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
     fileSizeBytes: file.size,
     wordCount,
     pageCount,
-    paragraphs: paragraphs.slice(0, MAX_STORED_PARAGRAPHS),
+    paragraphs,
     uploadedAt: new Date().toISOString(),
   }
 }

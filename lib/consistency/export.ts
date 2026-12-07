@@ -1,7 +1,6 @@
-import { BLOCK_BY_ID, SECTION_TITLES, getParagraphNumber } from './demo/manuscript'
 import { CATEGORY_BY_ID } from './categories'
 import { STATUS_LABEL, occurrenceCount } from './metrics'
-import type { Finding } from './types'
+import type { DocumentBlock, Finding } from './types'
 
 const CSV_COLUMNS = [
   'dataset',
@@ -28,13 +27,11 @@ function csvCell(value: string | number | null): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-export function describeLocations(finding: Finding): string {
+export function describeLocations(finding: Finding, blocks: DocumentBlock[]): string {
   return finding.locations
     .map((location) => {
-      const block = BLOCK_BY_ID[location.blockId]
-      const section = SECTION_TITLES[block.sectionId]
-      const paragraph = block.kind === 'paragraph' ? ` (paragraph ${getParagraphNumber(block.id)})` : ''
-      return `${section}${paragraph}`
+      const block = blocks.find((candidate) => candidate.id === location.blockId)
+      return block ? `Paragraph ${block.index + 1}` : 'Unknown paragraph'
     })
     .join('; ')
 }
@@ -43,15 +40,15 @@ export function sourceUrlFor(finding: Finding): string | null {
   return finding.details.kind === 'proper_noun' ? finding.details.sourceUrl : null
 }
 
-export function buildFindingsCsv(findings: Finding[]): string {
+export function buildFindingsCsv(findings: Finding[], blocks: DocumentBlock[], documentName: string): string {
   const rows = findings.map((finding) => [
-    'Demonstration data',
+    documentName,
     CATEGORY_BY_ID[finding.category].label,
     finding.subcategory,
     finding.original,
     finding.suggestion ?? '',
     finding.explanation,
-    describeLocations(finding),
+    describeLocations(finding, blocks),
     occurrenceCount(finding),
     STATUS_LABEL[finding.status],
     `${Math.round(finding.confidence * 100)}%`,

@@ -1,17 +1,17 @@
+import { buildBlocks, CATEGORY_RULES } from '../analysis'
 import { CATEGORY_IDS } from '../categories'
-import { buildDemonstrationFindings } from '../demo/findings'
-import { DEMO_MANUSCRIPT_WORD_COUNT } from '../demo/manuscript'
-import type { AnalysisResult, CategoryId, EditorialPreferences, StageStatus } from '../types'
+import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, StageStatus } from '../types'
 
 /*
- * Analysis API boundary. The demonstration implementation below returns sample
- * findings. A FastAPI backend can replace it by implementing the same interface
- * (for example, posting the uploaded .docx and polling stage progress) without
- * changing the UI or the session store.
+ * Analysis API boundary. The browser runs the consistency rules over the
+ * paragraphs of the uploaded .docx. A server-side service can replace this
+ * module by implementing ConsistencyApi (taking the same paragraphs and
+ * reporting stage progress) without changing the UI or the session store.
  */
 
 export interface AnalysisRequest {
-  documentName: string
+  paragraphs: string[]
+  wordCount: number
   preferences: EditorialPreferences
 }
 
@@ -21,37 +21,40 @@ export interface ConsistencyApi {
   runAnalysis(request: AnalysisRequest, onProgress: AnalysisProgressHandler): Promise<AnalysisResult>
 }
 
-const STAGE_DURATION_MS = 650
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
 function createProgress(status: StageStatus): Record<CategoryId, StageStatus> {
   return Object.fromEntries(CATEGORY_IDS.map((id) => [id, status])) as Record<CategoryId, StageStatus>
 }
 
-export function createDemonstrationApi(): ConsistencyApi {
+// Yields to the browser so each stage's "running" state renders before its rules run.
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+export function createLocalAnalysisApi(): ConsistencyApi {
   return {
-    async runAnalysis({ preferences }, onProgress) {
+    async runAnalysis({ paragraphs, wordCount, preferences }, onProgress) {
+      const blocks = buildBlocks(paragraphs)
       const progress = createProgress('queued')
       onProgress({ ...progress })
 
+      const findings: Finding[] = []
       for (const id of CATEGORY_IDS) {
         progress[id] = 'running'
         onProgress({ ...progress })
-        await wait(STAGE_DURATION_MS)
+        await nextTask()
+        findings.push(...CATEGORY_RULES[id](blocks, preferences))
         progress[id] = 'complete'
         onProgress({ ...progress })
       }
 
       return {
-        findings: buildDemonstrationFindings(preferences),
-        analyzedWordCount: DEMO_MANUSCRIPT_WORD_COUNT,
+        findings,
+        blocks,
+        analyzedWordCount: wordCount,
         completedAt: new Date().toISOString(),
       }
     },
   }
 }
 
-export const consistencyApi: ConsistencyApi = createDemonstrationApi()
+export const consistencyApi: ConsistencyApi = createLocalAnalysisApi()
 
 export { createProgress }

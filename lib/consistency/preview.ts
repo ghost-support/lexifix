@@ -1,4 +1,4 @@
-import type { DemoBlock, Finding, FindingStatus } from './types'
+import type { DocumentBlock, Finding, FindingStatus } from './types'
 
 export type PreviewMode = 'original' | 'corrected'
 
@@ -34,7 +34,7 @@ const TONE_BY_STATUS: Record<FindingStatus, SegmentTone> = {
  * each finding's status over the source text. In corrected mode, accepted
  * findings display their replacement; open and ignored findings keep the source.
  */
-export function buildBlockSegments(block: DemoBlock, findings: Finding[], mode: PreviewMode): PreviewSegment[] {
+export function buildBlockSegments(block: DocumentBlock, findings: Finding[], mode: PreviewMode): PreviewSegment[] {
   const marks: RangeMark[] = []
   for (const finding of findings) {
     finding.locations.forEach((location, locationIndex) => {
