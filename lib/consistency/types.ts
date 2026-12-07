@@ -30,10 +30,18 @@ export interface EditorialPreferences {
 }
 
 /** One paragraph of the analyzed document. `index` is zero-based. */
+export type ParagraphKind = 'paragraph' | 'heading' | 'caption' | 'table'
+
+export interface ParagraphContext {
+  kind: ParagraphKind
+  headingLevel?: number
+}
+
 export interface DocumentBlock {
   id: string
   index: number
   text: string
+  context?: ParagraphContext
 }
 
 export interface FindingLocation {
@@ -67,7 +75,7 @@ export type FindingDetails =
       kind: 'abbreviation'
       abbreviation: string
       expandedTerm: string
-      issueType: 'below_threshold' | 'undefined'
+      issueType: 'below_threshold' | 'undefined' | 'missing_first_definition' | 'ambiguous_definition'
       abstractCount: number
       mainTextCount: number
       thresholdRule: string
@@ -147,6 +155,7 @@ export interface ExtractedDocument {
   wordCount: number
   pageCount: number | null
   paragraphs: string[]
+  paragraphContexts?: ParagraphContext[]
   uploadedAt: string
   /** The original .docx, kept so a corrected copy can be written from it. */
   source: Blob

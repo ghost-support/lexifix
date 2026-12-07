@@ -1,7 +1,7 @@
 import { buildBlocks, CATEGORY_RULES } from '../analysis'
 import { CATEGORY_IDS } from '../categories'
 import { istTimestamp } from '../format'
-import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, StageStatus } from '../types'
+import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, ParagraphContext, StageStatus } from '../types'
 
 /*
  * Analysis API boundary. The browser runs the consistency rules over the
@@ -12,6 +12,7 @@ import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, StageSt
 
 export interface AnalysisRequest {
   paragraphs: string[]
+  paragraphContexts?: ParagraphContext[]
   wordCount: number
   preferences: EditorialPreferences
 }
@@ -31,8 +32,8 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 export function createLocalAnalysisApi(): ConsistencyApi {
   return {
-    async runAnalysis({ paragraphs, wordCount, preferences }, onProgress) {
-      const blocks = buildBlocks(paragraphs)
+    async runAnalysis({ paragraphs, paragraphContexts, wordCount, preferences }, onProgress) {
+      const blocks = buildBlocks(paragraphs, paragraphContexts)
       const progress = createProgress('queued')
       onProgress({ ...progress })
 
