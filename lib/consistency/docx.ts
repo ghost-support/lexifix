@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { istTimestamp } from './format'
 import type { ExtractedDocument } from './types'
 
 export const MAX_DOCX_BYTES = 25 * 1024 * 1024
@@ -74,7 +75,7 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
     wordCount,
     pageCount,
     paragraphs,
-    uploadedAt: new Date().toISOString(),
+    uploadedAt: istTimestamp(),
     source: file,
   }
 }

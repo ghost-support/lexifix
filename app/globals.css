@@ -22,6 +22,8 @@
   --border: #e3dfd6;
   --input: #d6d1c6;
   --ring: #0e5a5f;
+  --status-pending: #315783;
+  --status-review: #805200;
   --radius: 0.5rem;
 }
 
@@ -47,11 +49,24 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-status-pending: var(--status-pending);
+  --color-status-review: var(--status-review);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .results-ready {
+    animation: results-arrive 450ms ease-out both;
+  }
+
+  @keyframes results-arrive {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 @layer base {

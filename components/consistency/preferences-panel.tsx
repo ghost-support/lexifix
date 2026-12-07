@@ -2,7 +2,9 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { setPreferences, useSession } from '@/lib/consistency/store'
-import type { EditorialPreferences, SerialCommaPreference, SpellingStandard } from '@/lib/consistency/types'
+import type {
+  DateFormatPreference,
+  EditorialPreferences, SerialCommaPreference, SpellingStandard } from '@/lib/consistency/types'
 
 const SPELLING_OPTIONS: { value: SpellingStandard; label: string }[] = [
   { value: 'british', label: 'British English' },
@@ -15,12 +17,17 @@ const SERIAL_COMMA_OPTIONS: { value: SerialCommaPreference; label: string }[] = 
   { value: 'omit', label: 'Omit serial comma' },
 ]
 
+const DATE_FORMAT_OPTIONS: { value: DateFormatPreference; label: string; example: string }[] = [
+  { value: 'uk', label: 'UK', example: '6 December 2026' },
+  { value: 'us', label: 'US', example: 'December 6, 2026' },
+]
+
 const NUMBER_RULES: { key: keyof EditorialPreferences['numberRules']; label: string; description: string }[] = [
   { key: 'unitsAsNumerals', label: 'Units as numerals', description: 'Write measurements such as 5 km with numerals.' },
   {
-    key: 'dateTimeConventions',
-    label: 'Date and time conventions',
-    description: 'Check that dates and times follow one format.',
+    key: 'spellOutSentenceStart',
+    label: 'Spell out numbers that begin a sentence',
+    description: 'Write "Twelve participants…" rather than "12 participants…".',
   },
   {
     key: 'flagMixedSentences',
@@ -72,6 +79,25 @@ export function PreferencesPanel() {
                 className="size-4 accent-primary"
               />
               {option.label}
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">Date format</legend>
+          {DATE_FORMAT_OPTIONS.map((option) => (
+            <label key={option.value} className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="date-format"
+                value={option.value}
+                checked={preferences.dateFormat === option.value}
+                onChange={() => void setPreferences((current) => ({ ...current, dateFormat: option.value }))}
+                className="size-4 accent-primary"
+              />
+              <span>
+                {option.label} <span className="text-muted-foreground">({option.example})</span>
+              </span>
             </label>
           ))}
         </fieldset>

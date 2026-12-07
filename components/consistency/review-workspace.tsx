@@ -11,7 +11,7 @@ import {
   consistencyScore,
   type ReviewFilter,
 } from '@/lib/consistency/metrics'
-import { resetAnalysis, setActiveTarget, useSession } from '@/lib/consistency/store'
+import { setActiveTarget, useSession } from '@/lib/consistency/store'
 import type { AnalysisResult } from '@/lib/consistency/types'
 import { CorrectedDocxDownload } from './corrected-docx-download'
 import { FindingDetail } from './finding-detail'
@@ -83,7 +83,7 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
           <Button variant="outline" onClick={exportCsv}>
             Export all CSV
           </Button>
-          <Button variant="ghost" onClick={() => void resetAnalysis()}>
+          <Button variant="ghost" onClick={() => document.getElementById('setup')?.scrollIntoView({ behavior: 'smooth' })}>
             Change settings
           </Button>
         </div>

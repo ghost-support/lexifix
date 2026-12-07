@@ -7,18 +7,24 @@ export type CategoryId =
   | 'proper_noun'
   | 'capitalization'
   | 'spacing'
+  | 'date_format'
+  | 'data_usage'
+  | 'first_person'
 
 export type FindingStatus = 'pending' | 'accepted' | 'rejected' | 'ignored' | 'manual_review'
 
 export type SpellingStandard = 'british' | 'american' | 'hybrid_ize'
 export type SerialCommaPreference = 'use' | 'omit'
+/** UK: 6 December 2026. US: December 6, 2026. */
+export type DateFormatPreference = 'uk' | 'us'
 
 export interface EditorialPreferences {
   spelling: SpellingStandard
   serialComma: SerialCommaPreference
+  dateFormat: DateFormatPreference
   numberRules: {
     unitsAsNumerals: boolean
-    dateTimeConventions: boolean
+    spellOutSentenceStart: boolean
     flagMixedSentences: boolean
   }
 }
@@ -68,8 +74,21 @@ export type FindingDetails =
     }
   | {
       kind: 'number_format'
-      ruleType: 'spell_out' | 'unit_numeral' | 'date' | 'time' | 'chicago_mixed'
+      ruleType: 'spell_out' | 'unit_numeral' | 'sentence_start' | 'time' | 'chicago_mixed'
       ambiguous: boolean
+    }
+  | {
+      kind: 'date_format'
+      preference: DateFormatPreference
+      detectedStyle: 'uk' | 'us' | 'numeric'
+    }
+  | {
+      kind: 'data_usage'
+      issueType: 'singular_verb' | 'singular_determiner'
+    }
+  | {
+      kind: 'first_person'
+      pronoun: string
     }
   | {
       kind: 'proper_noun'

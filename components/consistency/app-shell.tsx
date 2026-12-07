@@ -10,21 +10,35 @@ export function ConsistencyApp() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 sm:px-6">
-          <p className="text-sm font-medium text-primary">Editorial consistency</p>
-          <h1 className="font-serif text-3xl text-balance">LexiFix</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground text-pretty">
-            Find spelling, punctuation, abbreviation, number, and naming inconsistencies across a manuscript, then
-            review each one before exporting.
+      <header className="border-b bg-card text-card-foreground">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-2 px-4 py-4 text-center sm:px-6">
+          <div className="flex items-center gap-3">
+            <img src="/lexifix-mark.svg" alt="" width={40} height={40} className="size-10" />
+            <div className="flex flex-col items-start">
+              <h1 className="font-serif text-2xl leading-none">LexiFix</h1>
+              <p className="text-sm text-muted-foreground">Editorial consistency</p>
+            </div>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+            Find and review inconsistencies across your manuscript.
           </p>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        {analysis.status === 'idle' && <SetupView />}
+      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6">
+        <section id="setup" aria-label="Manuscript and house style">
+          <SetupView />
+        </section>
         {analysis.status === 'running' && <AnalysisProgress progress={analysis.progress} />}
-        {analysis.status === 'complete' && analysis.result && <ReviewWorkspace result={analysis.result} />}
+        {analysis.status === 'complete' && analysis.result && (
+          <section aria-labelledby="review-title" className="flex scroll-mt-6 flex-col gap-4 border-t pt-8">
+            <div className="flex flex-col gap-1">
+              <h2 id="review-title" tabIndex={-1} className="scroll-mt-6 font-serif text-2xl focus:outline-none">Review your manuscript</h2>
+              <p className="text-sm text-muted-foreground">Review findings and export your changes below. Run the check again to apply updated settings.</p>
+            </div>
+            <ReviewWorkspace result={analysis.result} />
+          </section>
+        )}
       </main>
     </div>
   )
