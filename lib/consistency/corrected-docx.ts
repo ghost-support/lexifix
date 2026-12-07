@@ -4,7 +4,6 @@ import type { DocumentBlock, Finding } from './types'
 const WORDPROCESSING_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 const DOCUMENT_PART = 'word/document.xml'
-const FIRST_REVISION_ID = 1000
 const PLAIN_RUN_CHILDREN = new Set(['rPr', 't', 'lastRenderedPageBreak'])
 
 export const CORRECTED_DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -87,7 +86,7 @@ export async function buildCorrectedDocx({
     document,
     author: authorName,
     date: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    nextId: FIRST_REVISION_ID,
+    nextId: nextRevisionId(document),
   }
   const blockByIndex = new Map(blocks.map((block) => [block.index, block]))
   const editsByBlock = groupAcceptedEdits(findings)
@@ -122,7 +121,8 @@ export async function buildCorrectedDocx({
     rewriteRuns(runs, plan.edits, revisions)
   }
 
-  const serialized = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${new XMLSerializer().serializeToString(document)}`
+  const serializedBody = new XMLSerializer().serializeToString(document).replace(/^<\?xml[^>]*\?>\s*/, '')
+  const serialized = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${serializedBody}`
   zip.file(DOCUMENT_PART, serialized)
   const blob = await zip.generateAsync({ type: 'blob', mimeType: CORRECTED_DOCX_MIME, compression: 'DEFLATE' })
 
@@ -135,6 +135,16 @@ function parseDocument(xml: string): Document {
     throw new CorrectedDocxError('The Word document XML could not be read.')
   }
   return document
+}
+
+/** New revisions must not reuse any w:id already in the document (revisions, bookmarks, comments). */
+function nextRevisionId(document: Document): number {
+  let highest = 0
+  for (const element of Array.from(document.getElementsByTagNameNS(WORDPROCESSING_NS, '*'))) {
+    const id = Number(element.getAttributeNS(WORDPROCESSING_NS, 'id'))
+    if (Number.isInteger(id) && id > highest) highest = id
+  }
+  return highest + 1
 }
 
 function groupAcceptedEdits(findings: Finding[]): Map<string, RequestedEdit[]> {
