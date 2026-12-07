@@ -1,5 +1,6 @@
 import useSWR, { mutate } from 'swr'
 import { consistencyApi, createProgress } from './api/client'
+import { istTimestamp } from './format'
 import type {
   ActiveTarget,
   CategoryId,
@@ -67,7 +68,12 @@ function updateFindings(update: (findings: Finding[]) => Finding[]) {
 }
 
 export function setExtractedDocument(document: ExtractedDocument | null) {
-  return updateSession((session) => ({ ...session, document }))
+  return updateSession((session) => ({
+    ...session,
+    document,
+    analysis: INITIAL_SESSION.analysis,
+    activeTarget: null,
+  }))
 }
 
 export function setPreferences(update: (preferences: EditorialPreferences) => EditorialPreferences) {
@@ -81,7 +87,7 @@ export async function startAnalysis(preferences: EditorialPreferences, manuscrip
     analysis: {
       status: 'running',
       progress: createProgress('queued'),
-      startedAt: new Date().toISOString(),
+      startedAt: istTimestamp(),
       result: null,
     },
   }))

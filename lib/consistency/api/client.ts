@@ -1,5 +1,6 @@
 import { buildBlocks, CATEGORY_RULES } from '../analysis'
 import { CATEGORY_IDS } from '../categories'
+import { istTimestamp } from '../format'
 import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, StageStatus } from '../types'
 
 /*
@@ -49,7 +50,7 @@ export function createLocalAnalysisApi(): ConsistencyApi {
         findings,
         blocks,
         analyzedWordCount: wordCount,
-        completedAt: new Date().toISOString(),
+        completedAt: istTimestamp(),
       }
     },
   }

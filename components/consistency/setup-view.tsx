@@ -6,10 +6,11 @@ import { PreferencesPanel } from './preferences-panel'
 import { UploadPanel } from './upload-panel'
 
 export function SetupView() {
-  const { document: manuscript, preferences } = useSession()
+  const { document: manuscript, preferences, analysis } = useSession()
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <fieldset disabled={analysis.status === 'running'} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <legend className="sr-only">Manuscript and house style</legend>
       <div className="flex flex-col gap-6">
         <UploadPanel />
       </div>
@@ -27,6 +28,9 @@ export function SetupView() {
                 : 'Upload a .docx manuscript to begin. Findings are computed from its text in your browser.'}
             </p>
           </div>
+          {analysis.status === 'complete' && (
+            <p className="text-sm text-muted-foreground">Running the check again replaces the current findings and review decisions.</p>
+          )}
           <Button
             size="lg"
             className="self-start"
@@ -35,10 +39,10 @@ export function SetupView() {
               if (manuscript) void startAnalysis(preferences, manuscript)
             }}
           >
-            Run consistency check
+            {analysis.status === 'running' ? 'Checking…' : analysis.status === 'complete' ? 'Run check again' : 'Run consistency check'}
           </Button>
         </section>
       </div>
-    </div>
+    </fieldset>
   )
 }

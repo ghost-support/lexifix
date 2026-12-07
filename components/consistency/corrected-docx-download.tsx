@@ -101,6 +101,11 @@ export function CorrectedDocxDownload({
         </form>
       )}
 
+      {isOpen && (
+        <p className="text-sm text-muted-foreground">
+          New tracked changes are timestamped in India Standard Time (IST, UTC+05:30). Word may display the time in your device&apos;s time zone.
+        </p>
+      )}
       {isOpen && acceptedCount === 0 && (
         <p className="text-sm text-muted-foreground">
           Accept at least one suggestion to include it as a tracked change.
