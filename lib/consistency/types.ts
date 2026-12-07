@@ -1,0 +1,144 @@
+export type CategoryId =
+  | 'spelling'
+  | 'serial_comma'
+  | 'hyphenation'
+  | 'abbreviation'
+  | 'number_format'
+  | 'proper_noun'
+  | 'capitalization'
+  | 'spacing'
+
+export type FindingStatus = 'pending' | 'accepted' | 'rejected' | 'ignored' | 'manual_review'
+
+export type SpellingStandard = 'british' | 'american' | 'hybrid_ize'
+export type SerialCommaPreference = 'use' | 'omit'
+
+export interface EditorialPreferences {
+  spelling: SpellingStandard
+  serialComma: SerialCommaPreference
+  numberRules: {
+    unitsAsNumerals: boolean
+    dateTimeConventions: boolean
+    flagMixedSentences: boolean
+  }
+}
+
+export interface DemoBlock {
+  id: string
+  kind: 'title' | 'heading' | 'paragraph'
+  sectionId: SectionId
+  text: string
+}
+
+export type SectionId = 'abstract' | 'introduction' | 'method' | 'findings' | 'conclusion'
+
+export interface FindingLocation {
+  blockId: string
+  start: number
+  end: number
+  /** Text that replaces the located range when the finding is accepted. */
+  replacement: string
+}
+
+export interface VariantCount {
+  form: string
+  count: number
+}
+
+export type FindingDetails =
+  | {
+      kind: 'spelling'
+      variety: 'regional' | 'general'
+      issueType: string
+    }
+  | {
+      kind: 'serial_comma'
+      preference: SerialCommaPreference
+    }
+  | {
+      kind: 'hyphenation'
+      variants: VariantCount[]
+    }
+  | {
+      kind: 'abbreviation'
+      abbreviation: string
+      expandedTerm: string
+      issueType: 'below_threshold' | 'undefined_in_section' | 'inconsistent_form'
+      abstractCount: number
+      mainTextCount: number
+      thresholdRule: string
+    }
+  | {
+      kind: 'number_format'
+      ruleType: 'spell_out' | 'unit_numeral' | 'date' | 'time' | 'chicago_mixed'
+      ambiguous: boolean
+    }
+  | {
+      kind: 'proper_noun'
+      entityType: string
+      verification: 'identified' | 'verified' | 'manual_review'
+      verifiedName: string | null
+      verificationDate: string | null
+      sourceUrl: string | null
+    }
+  | {
+      kind: 'capitalization'
+      term: string
+      variants: VariantCount[]
+      excludedContexts: string[]
+    }
+  | {
+      kind: 'spacing'
+      spacingType: 'extra_space' | 'missing_space' | 'bracket_spacing' | 'paragraph_edge' | 'dash_spacing'
+    }
+
+export interface Finding {
+  id: string
+  category: CategoryId
+  subcategory: string
+  original: string
+  suggestion: string | null
+  explanation: string
+  severity: 'low' | 'medium' | 'high'
+  /** Confidence from 0 to 1. */
+  confidence: number
+  status: FindingStatus
+  locations: FindingLocation[]
+  details: FindingDetails
+}
+
+export type StageStatus = 'queued' | 'running' | 'complete'
+
+export interface AnalysisResult {
+  findings: Finding[]
+  analyzedWordCount: number
+  completedAt: string
+}
+
+export interface AnalysisState {
+  status: 'idle' | 'running' | 'complete'
+  progress: Record<CategoryId, StageStatus>
+  startedAt: string | null
+  result: AnalysisResult | null
+}
+
+export interface ExtractedDocument {
+  fileName: string
+  fileSizeBytes: number
+  wordCount: number
+  pageCount: number | null
+  paragraphs: string[]
+  uploadedAt: string
+}
+
+export interface ActiveTarget {
+  findingId: string
+  locationIndex: number
+}
+
+export interface SessionState {
+  document: ExtractedDocument | null
+  preferences: EditorialPreferences
+  analysis: AnalysisState
+  activeTarget: ActiveTarget | null
+}
