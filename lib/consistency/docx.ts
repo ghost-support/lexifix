@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import { istTimestamp } from './format'
-import type { ExtractedDocument } from './types'
+import type { ExtractedDocument, ParagraphContext } from './types'
 
 export const MAX_DOCX_BYTES = 25 * 1024 * 1024
 const WORDPROCESSING_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -19,6 +19,23 @@ function parseXml(xml: string): Document {
 function paragraphText(paragraph: Element): string {
   const runs = Array.from(paragraph.getElementsByTagNameNS(WORDPROCESSING_NS, 't'))
   return runs.map((run) => run.textContent ?? '').join('')
+}
+
+function paragraphContext(paragraph: Element): ParagraphContext {
+  let ancestor = paragraph.parentElement
+  while (ancestor) {
+    if (ancestor.namespaceURI === WORDPROCESSING_NS && ancestor.localName === 'tbl') return { kind: 'table' }
+    ancestor = ancestor.parentElement
+  }
+  const properties = Array.from(paragraph.children).find((child) => child.namespaceURI === WORDPROCESSING_NS && child.localName === 'pPr')
+  const style = properties?.getElementsByTagNameNS(WORDPROCESSING_NS, 'pStyle')[0]?.getAttributeNS(WORDPROCESSING_NS, 'val') ?? ''
+  const outline = properties?.getElementsByTagNameNS(WORDPROCESSING_NS, 'outlineLvl')[0]?.getAttributeNS(WORDPROCESSING_NS, 'val')
+  if (/caption/i.test(style)) return { kind: 'caption' }
+  const heading = style.match(/^heading\s*([1-9])$/i)
+  if (heading) return { kind: 'heading', headingLevel: Number(heading[1]) }
+  if (outline !== undefined && outline !== null && /^[0-8]$/.test(outline)) return { kind: 'heading', headingLevel: Number(outline) + 1 }
+  if (/^(title|subtitle)$/i.test(style)) return { kind: 'heading' }
+  return { kind: 'paragraph' }
 }
 
 function readPageCount(zip: JSZip): Promise<number | null> {
@@ -62,9 +79,11 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
 
   const xml = await documentPart.async('string')
   const body = parseXml(xml)
-  const paragraphs = Array.from(body.getElementsByTagNameNS(WORDPROCESSING_NS, 'p'))
-    .map((paragraph) => paragraphText(paragraph).replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+  const extracted = Array.from(body.getElementsByTagNameNS(WORDPROCESSING_NS, 'p'))
+    .map((paragraph) => ({ text: paragraphText(paragraph).replace(/\s+/g, ' ').trim(), context: paragraphContext(paragraph) }))
+    .filter(({ text }) => Boolean(text))
+  const paragraphs = extracted.map(({ text }) => text)
+  const paragraphContexts = extracted.map(({ context }) => context)
 
   const wordCount = paragraphs.reduce((sum, text) => sum + text.split(' ').length, 0)
   const pageCount = await readPageCount(zip)
@@ -75,6 +94,7 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
     wordCount,
     pageCount,
     paragraphs,
+    paragraphContexts,
     uploadedAt: istTimestamp(),
     source: file,
   }

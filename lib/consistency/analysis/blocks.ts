@@ -1,4 +1,4 @@
-import type { DocumentBlock, Finding, FindingStatus } from '../types'
+import type { DocumentBlock, Finding, FindingStatus, ParagraphContext } from '../types'
 
 export interface Hit {
   key: string
@@ -23,8 +23,8 @@ export interface FindingFields extends Omit<Finding, 'id' | 'original' | 'sugges
 const OPENING_QUOTES = new Set(['"', '\u201c'])
 const CLOSING_QUOTES = new Set(['"', '\u201d'])
 
-export function buildBlocks(paragraphs: string[]): DocumentBlock[] {
-  return paragraphs.map((text, index) => ({ id: `p-${index}`, index, text }))
+export function buildBlocks(paragraphs: string[], contexts?: ParagraphContext[]): DocumentBlock[] {
+  return paragraphs.map((text, index) => ({ id: `p-${index}`, index, text, context: contexts?.[index] }))
 }
 
 export function quotedRanges(text: string): Array<[number, number]> {

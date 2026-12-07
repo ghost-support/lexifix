@@ -92,7 +92,7 @@ export async function startAnalysis(preferences: EditorialPreferences, manuscrip
     },
   }))
 
-  const request = { paragraphs: manuscript.paragraphs, wordCount: manuscript.wordCount, preferences }
+  const request = { paragraphs: manuscript.paragraphs, paragraphContexts: manuscript.paragraphContexts, wordCount: manuscript.wordCount, preferences }
   const result = await consistencyApi.runAnalysis(request, (progress) =>
     updateSession((session) => ({ ...session, analysis: { ...session.analysis, progress } })),
   )

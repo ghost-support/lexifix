@@ -13,12 +13,14 @@ const DIGIT_WORD_BEFORE_UNIT = new RegExp(`\\b(${DIGIT_WORDS.join('|')})(?=\\s+(
 const SINGLE_DIGIT = /(?<![\w.,:%/=<>+-])(\d)(?![\w%/:-]|[.,]\d)/g
 const SINGLE_DIGIT_TOKEN = /(?<![\w.,:%/=-])\d(?![\w%/:-]|[.,]\d)/
 const TWO_DIGIT_TOKEN = /(?<![\w.,:%/-])\d{2}(?![\w%/:-]|\d|[.,]\d)/
+const NUMERIC_TOKEN = /(?<![\w/])\d+(?:[.,]\d+)*(?![\w/])/
+const SPELLED_NUMBER_TOKEN = new RegExp(`\\b(?:${[...DIGIT_WORDS, ...TEEN_WORDS, ...TENS_WORDS.filter(Boolean)].join('|')})(?:-(?:${DIGIT_WORDS.slice(1).join('|')}))?\\b`, 'i')
 
 // A numeral (optionally with thousands separators, decimals, or a percent sign) ending at a word boundary.
 const NUMERAL = /(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%|\s+per\s?cent\b)?(?=[\s,;:)]|$)/g
 
 // Digits after these words are identifiers (Table 1, Wave 2, n = 3) rather than quantities.
-const IDENTIFIER_BEFORE = /(?:\b(?:table|figure|fig\.|section|step|study|wave|grade|stage|level|chapter|experiment|item|question|version|no\.|trial|page|round|phase|condition|group|session|set|model)|=|<|>|\bn)\s*$/i
+const IDENTIFIER_BEFORE = /(?:\b(?:table|figure|fig\.|section|step|study|wave|grade|stage|level|chapter|experiment|item|question|version|no\.|trial|page|round|phase|condition|group|session|set|model|type)|=|<|>|\bn)\s*$/i
 
 // Days in dates ("December 6", "6 December") are handled by the date rule.
 const MONTH_NAME = '(?:January|February|March|April|May|June|July|August|September|October|November|December)'
@@ -120,7 +122,9 @@ function mixedSentenceHits(blocks: DocumentBlock[]): Hit[] {
     for (const match of block.text.matchAll(/[^.!?]+[.!?]*/g)) {
       const raw = match[0]
       const sentence = raw.trim()
-      if (!SINGLE_DIGIT_TOKEN.test(sentence) || !TWO_DIGIT_TOKEN.test(sentence)) continue
+      const hasSingleDigit = SINGLE_DIGIT_TOKEN.test(sentence)
+      const hasDoubleDigit = TWO_DIGIT_TOKEN.test(sentence)
+      if (!(hasSingleDigit && hasDoubleDigit) && !(NUMERIC_TOKEN.test(sentence) && SPELLED_NUMBER_TOKEN.test(sentence))) continue
       const start = matchStart(match) + raw.indexOf(sentence)
       hits.push({
         key: 'number_format:mixed-sentence',
@@ -185,9 +189,9 @@ export function buildNumberFindings(blocks: DocumentBlock[], preferences: Editor
     ? groupHits(mixedSentenceHits(blocks)).map((group) =>
         findingFromHits(group, {
           category,
-          subcategory: 'Mixed single and double digits',
+          subcategory: 'Mixed number styles',
           explanation:
-            'This sentence mixes single- and double-digit numbers. The right form depends on the house rule, so it is flagged for manual review rather than changed.',
+            'This sentence mixes number styles or single- and double-digit numerals. The right form depends on context, so it is flagged for manual review rather than changed.',
           suggestion: null,
           status: 'manual_review',
           severity: 'medium',
