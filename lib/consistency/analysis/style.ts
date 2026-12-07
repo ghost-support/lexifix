@@ -206,6 +206,7 @@ export function buildCapitalizationFindings(blocks: DocumentBlock[]): Finding[] 
 /* ---------- Spacing around punctuation ---------- */
 
 export function buildSpacingFindings(blocks: DocumentBlock[]): Finding[] {
+  const extraSpaces = findHits(blocks, / {2,}/g, () => ({ key: 'spacing:extra-spaces', suggestion: ' ' }))
   const spaceBefore = findHits(blocks, /\s+([,.;:!?])/g, (match) => ({
     key: 'spacing:space-before-punctuation',
     suggestion: match[1],
@@ -221,6 +222,16 @@ export function buildSpacingFindings(blocks: DocumentBlock[]): Finding[] {
   })
 
   return [
+    ...groupHits(extraSpaces).map((group) =>
+      findingFromHits(group, {
+        category: 'spacing',
+        subcategory: 'Extra spaces',
+        explanation: 'Replace consecutive spaces with a single space.',
+        severity: 'low',
+        confidence: 0.9,
+        details: { kind: 'spacing', spacingType: 'extra_space' },
+      }),
+    ),
     ...groupHits(spaceBefore).map((group) =>
       findingFromHits(group, {
         category: 'spacing',

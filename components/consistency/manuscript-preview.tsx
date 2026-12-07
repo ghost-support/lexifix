@@ -93,7 +93,7 @@ function BlockView({
   activeLocationIndex: number
 }) {
   return (
-    <p>
+    <p className="whitespace-pre-wrap">
       {segments.map((segment) => (
         <SegmentView
           key={segment.key}

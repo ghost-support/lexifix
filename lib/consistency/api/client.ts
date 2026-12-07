@@ -1,3 +1,4 @@
+import { runAiReview } from './ai-review'
 import { buildBlocks, CATEGORY_RULES } from '../analysis'
 import { CATEGORY_IDS } from '../categories'
 import { istTimestamp } from '../format'
@@ -15,6 +16,7 @@ export interface AnalysisRequest {
   paragraphContexts?: ParagraphContext[]
   wordCount: number
   preferences: EditorialPreferences
+  includeAi: boolean
 }
 
 export type AnalysisProgressHandler = (progress: Record<CategoryId, StageStatus>) => void
@@ -32,13 +34,13 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 export function createLocalAnalysisApi(): ConsistencyApi {
   return {
-    async runAnalysis({ paragraphs, paragraphContexts, wordCount, preferences }, onProgress) {
+    async runAnalysis({ paragraphs, paragraphContexts, wordCount, preferences, includeAi }, onProgress) {
       const blocks = buildBlocks(paragraphs, paragraphContexts)
       const progress = createProgress('queued')
       onProgress({ ...progress })
 
       const findings: Finding[] = []
-      for (const id of CATEGORY_IDS) {
+      for (const id of CATEGORY_IDS.filter((category) => category !== 'ai_issues')) {
         progress[id] = 'running'
         onProgress({ ...progress })
         await nextTask()
@@ -47,11 +49,26 @@ export function createLocalAnalysisApi(): ConsistencyApi {
         onProgress({ ...progress })
       }
 
+      let aiReview: AnalysisResult['aiReview'] = { status: 'skipped' }
+      if (includeAi) {
+        progress.ai_issues = 'running'
+        onProgress({ ...progress })
+        try {
+          findings.push(...await runAiReview(blocks, preferences, findings))
+          aiReview = { status: 'complete' }
+        } catch (error) {
+          aiReview = { status: 'failed', message: error instanceof Error ? error.message : 'AI review could not be completed.' }
+        }
+      }
+      progress.ai_issues = 'complete'
+      onProgress({ ...progress })
+
       return {
         findings,
         blocks,
         analyzedWordCount: wordCount,
         completedAt: istTimestamp(),
+        aiReview,
       }
     },
   }

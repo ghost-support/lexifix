@@ -9,6 +9,7 @@ import {
   Minus,
   Parentheses,
   SpellCheck,
+  Sparkles,
   UserRound,
   WrapText,
 } from 'lucide-react'
@@ -99,6 +100,13 @@ export const CATEGORIES: CategoryMeta[] = [
     label: 'First person',
     description: 'First-person phrasing such as "our study"',
     icon: UserRound,
+  },
+  {
+    id: 'ai_issues',
+    number: 12,
+    label: 'AI-Detected Issues',
+    description: 'Other in-scope language and document-wide inconsistencies',
+    icon: Sparkles,
   },
 ]
 

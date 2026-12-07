@@ -10,6 +10,7 @@ export type CategoryId =
   | 'date_format'
   | 'data_usage'
   | 'first_person'
+  | 'ai_issues'
 
 export type FindingStatus = 'pending' | 'accepted' | 'rejected' | 'ignored' | 'manual_review'
 
@@ -58,6 +59,7 @@ export interface VariantCount {
 }
 
 export type FindingDetails =
+  | { kind: 'ai'; manualReviewRecommended: boolean }
   | {
       kind: 'spelling'
       variety: 'regional' | 'general'
@@ -140,6 +142,7 @@ export interface AnalysisResult {
   blocks: DocumentBlock[]
   analyzedWordCount: number
   completedAt: string
+  aiReview: { status: 'complete' | 'skipped' | 'failed'; message?: string }
 }
 
 export interface AnalysisState {

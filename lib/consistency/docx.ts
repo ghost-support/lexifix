@@ -80,12 +80,12 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
   const xml = await documentPart.async('string')
   const body = parseXml(xml)
   const extracted = Array.from(body.getElementsByTagNameNS(WORDPROCESSING_NS, 'p'))
-    .map((paragraph) => ({ text: paragraphText(paragraph).replace(/\s+/g, ' ').trim(), context: paragraphContext(paragraph) }))
-    .filter(({ text }) => Boolean(text))
+    .map((paragraph) => ({ text: paragraphText(paragraph), context: paragraphContext(paragraph) }))
+    .filter(({ text }) => Boolean(text.trim()))
   const paragraphs = extracted.map(({ text }) => text)
   const paragraphContexts = extracted.map(({ context }) => context)
 
-  const wordCount = paragraphs.reduce((sum, text) => sum + text.split(' ').length, 0)
+  const wordCount = paragraphs.reduce((sum, text) => sum + text.trim().split(/\s+/).length, 0)
   const pageCount = await readPageCount(zip)
 
   return {

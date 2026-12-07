@@ -59,6 +59,12 @@ export function FindingDetail({ finding, position, total, onNext }: FindingDetai
 
       <p className="text-sm leading-relaxed">{finding.explanation}</p>
 
+      {finding.details.kind === 'ai' && (
+        <p className="text-sm text-muted-foreground">
+          AI-detected · {finding.details.manualReviewRecommended ? 'Manual review recommended' : 'Review before accepting'}
+        </p>
+      )}
+
       {finding.suggestion && (
         <p className="text-sm">
           Suggested: <span className="font-medium">{finding.suggestion}</span>
@@ -119,6 +125,7 @@ export function FindingDetail({ finding, position, total, onNext }: FindingDetai
               size="sm"
               variant={isCurrent ? 'default' : 'outline'}
               aria-pressed={isCurrent}
+              disabled={decision.status === 'accepted' && !finding.suggestion}
               onClick={() => void setFindingStatus([finding.id], decision.status)}
             >
               {decision.label}

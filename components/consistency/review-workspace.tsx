@@ -48,6 +48,9 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <p role={result.aiReview.status === 'failed' ? 'alert' : 'status'} className="rounded-lg border bg-card p-4 text-sm text-foreground">
+        {result.aiReview.status === 'complete' ? 'AI review completed alongside the rule-based checks.' : result.aiReview.status === 'failed' ? result.aiReview.message : 'AI review was not enabled; only rule-based checks were run.'}
+      </p>
       <ReviewSummary findings={result.findings} score={score} wordCount={result.analyzedWordCount} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
