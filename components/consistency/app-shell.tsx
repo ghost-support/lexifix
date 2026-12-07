@@ -10,16 +10,17 @@ export function ConsistencyApp() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-8 text-center sm:px-6 sm:py-10">
-          <img src="/lexifix-mark.svg" alt="" width={56} height={56} className="size-14" />
-          <div className="flex flex-col items-center gap-1">
-            <p className="text-sm font-medium tracking-wide text-primary">Editorial consistency</p>
-            <h1 className="font-serif text-4xl text-balance">LexiFix</h1>
+      <header className="border-b bg-card text-card-foreground">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-2 px-4 py-4 text-center sm:px-6">
+          <div className="flex items-center gap-3">
+            <img src="/lexifix-mark.svg" alt="" width={40} height={40} className="size-10" />
+            <div className="flex flex-col items-start">
+              <h1 className="font-serif text-2xl leading-none">LexiFix</h1>
+              <p className="text-sm text-muted-foreground">Editorial consistency</p>
+            </div>
           </div>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty">
-            Find spelling, punctuation, abbreviation, number, and naming inconsistencies across a manuscript, then
-            review each one before exporting.
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+            Find and review inconsistencies across your manuscript.
           </p>
         </div>
       </header>

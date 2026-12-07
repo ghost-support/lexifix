@@ -33,7 +33,7 @@ export function FindingsList({ findings, selectedId }: { findings: Finding[]; se
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">{CATEGORY_BY_ID[finding.category].label}</span>
-                <Badge variant="outline">{STATUS_LABEL[finding.status]}</Badge>
+                <Badge variant={finding.status}>{STATUS_LABEL[finding.status]}</Badge>
               </span>
               <span className="font-medium break-words">
                 “{finding.original}”{finding.suggestion ? ` → “${finding.suggestion}”` : ''}
