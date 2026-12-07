@@ -2,7 +2,11 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { buildCorrectedDocx, correctedFileName } from '@/lib/consistency/corrected-docx'
+import {
+  buildCorrectedDocx,
+  correctedFileName,
+  CorrectedDocxError,
+} from '@/lib/consistency/corrected-docx'
 import { downloadBlob } from '@/lib/consistency/export'
 import type { AnalysisResult, ExtractedDocument } from '@/lib/consistency/types'
 
@@ -53,8 +57,13 @@ export function CorrectedDocxDownload({
       })
       downloadBlob(correctedFileName(manuscript.fileName), blob)
       setSummary(describeOutcome(appliedCount, skippedCount))
-    } catch {
-      setError('The corrected file could not be created. Try again.')
+    } catch (cause) {
+      console.error('[v0] Corrected .docx build failed:', cause)
+      setError(
+        cause instanceof CorrectedDocxError
+          ? cause.message
+          : 'The corrected file could not be created. Try again.',
+      )
     } finally {
       setIsBuilding(false)
     }
