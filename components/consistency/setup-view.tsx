@@ -3,7 +3,6 @@
 import { Button } from '@/components/ui/button'
 import { startAnalysis, useSession } from '@/lib/consistency/store'
 import { PreferencesPanel } from './preferences-panel'
-import { RecentAnalyses } from './recent-analyses'
 import { UploadPanel } from './upload-panel'
 
 export function SetupView() {
@@ -13,7 +12,6 @@ export function SetupView() {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col gap-6">
         <UploadPanel />
-        <RecentAnalyses />
       </div>
 
       <div className="flex flex-col gap-6">

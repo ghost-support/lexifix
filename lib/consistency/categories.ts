@@ -1,12 +1,15 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   BadgeCheck,
+  CalendarDays,
   CaseUpper,
+  Database,
   Hash,
   ListChecks,
   Minus,
   Parentheses,
   SpellCheck,
+  UserRound,
   WrapText,
 } from 'lucide-react'
 import type { CategoryId } from './types'
@@ -75,6 +78,27 @@ export const CATEGORIES: CategoryMeta[] = [
     label: 'Spacing',
     description: 'Extra, missing, and punctuation-adjacent spaces',
     icon: WrapText,
+  },
+  {
+    id: 'date_format',
+    number: 9,
+    label: 'Dates',
+    description: 'Dates follow your UK or US format, with correct commas',
+    icon: CalendarDays,
+  },
+  {
+    id: 'data_usage',
+    number: 10,
+    label: 'Data agreement',
+    description: '"Data" treated as plural with matching verbs',
+    icon: Database,
+  },
+  {
+    id: 'first_person',
+    number: 11,
+    label: 'First person',
+    description: 'First-person phrasing such as "our study"',
+    icon: UserRound,
   },
 ]
 

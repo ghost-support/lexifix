@@ -1,5 +1,7 @@
 import type { CategoryId, DocumentBlock, EditorialPreferences, Finding } from '../types'
 import { buildAbbreviationFindings } from './abbreviations'
+import { buildDataUsageFindings, buildFirstPersonFindings } from './academic'
+import { buildDateFindings } from './dates'
 import { buildNumberFindings } from './numbers'
 import { buildSpellingFindings } from './spelling'
 import {
@@ -23,4 +25,7 @@ export const CATEGORY_RULES: Record<CategoryId, CategoryRule> = {
   proper_noun: () => [],
   capitalization: buildCapitalizationFindings,
   spacing: buildSpacingFindings,
+  date_format: buildDateFindings,
+  data_usage: buildDataUsageFindings,
+  first_person: buildFirstPersonFindings,
 }

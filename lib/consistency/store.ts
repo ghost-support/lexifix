@@ -20,9 +20,10 @@ export const SESSION_KEY = 'consistency-session'
 export const DEFAULT_PREFERENCES: EditorialPreferences = {
   spelling: 'british',
   serialComma: 'use',
+  dateFormat: 'uk',
   numberRules: {
     unitsAsNumerals: true,
-    dateTimeConventions: true,
+    spellOutSentenceStart: true,
     flagMixedSentences: true,
   },
 }
