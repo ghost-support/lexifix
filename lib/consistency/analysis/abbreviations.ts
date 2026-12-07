@@ -3,10 +3,15 @@ import { escapeRegex, findingFromHits, isInsideRanges, matchStart, quotedRanges,
 
 type Section = 'abstract' | 'main'
 type Definition = { abbreviation: string; expansion: string; referenceOnly: boolean }
-type Occurrence = { block: DocumentBlock; start: number; end: number; form: 'abbreviation' | 'expansion' | 'definition' }
+type Occurrence = { block: DocumentBlock; start: number; end: number; form: 'abbreviation' | 'expansion' | 'definition' | 'reverse-definition' }
 
 const STOPWORDS = new Set(['a', 'an', 'and', 'by', 'for', 'in', 'of', 'on', 'the', 'to', 'with'])
-const DEFINITION_PATTERN = /((?:[A-Za-z][A-Za-z-]*\s){1,9}[A-Za-z][A-Za-z-]*)\s+\(([A-Z]{2,10})\)/g
+const TERM = '[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*'
+const ABBREVIATION = '[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*'
+const DEFINITION_PATTERN = new RegExp(`((?:${TERM}\\s+){1,9}${TERM})\\s+\\((${ABBREVIATION})\\)`, 'g')
+const REVERSE_DEFINITION_PATTERN = new RegExp(`\\b(${ABBREVIATION})\\s*\\(((?:${TERM}\\s+){1,9}${TERM})\\)`, 'g')
+const DISCOVERY_PATTERN = /\b(?:[A-Z]{1,10}\d+[A-Z0-9]*|[A-Z]{2,10}(?:-\d+[A-Z]?)?|[A-Z][a-z]+[A-Z][A-Za-z]*\d+[A-Za-z0-9]*)\b/g
+const REFERENCES_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:references|bibliography|works cited)\s*:?$/i
 const THRESHOLD_RULE = 'Abstract: 2 occurrences; main text: 3 occurrences'
 const MAIN_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:introduction|background|methods?|materials and methods|methodology|results|discussion|conclusions?|references|bibliography)\s*:?$/i
 const CAPTION = /^(?:fig(?:ure)?|table)\s*\d+[\s.:–—-]/i
@@ -15,9 +20,10 @@ function expansionFor(candidate: string, abbreviation: string): string | null {
   const words = [...candidate.matchAll(/\S+/g)]
   for (let count = 1; count <= words.length; count++) {
     const tail = words.slice(-count)
-    const initials = tail.filter((word) => !STOPWORDS.has(word[0].toLowerCase()))
-      .map((word) => word[0].charAt(0).toUpperCase()).join('')
-    if (initials === abbreviation) return candidate.slice(matchStart(tail[0]))
+    const initials = tail.flatMap((word) => word[0].split('-'))
+      .filter((word) => !STOPWORDS.has(word.toLowerCase()))
+      .map((word) => /^\d+$/.test(word) ? word : word.charAt(0)).join('')
+    if (initials.toLowerCase() === abbreviation.replace(/-/g, '').toLowerCase()) return candidate.slice(matchStart(tail[0]))
   }
   return null
 }
@@ -37,6 +43,7 @@ function sectionBlocks(blocks: DocumentBlock[]): Record<Section, Array<{ block: 
     if (abstractIndex >= 0 && index < abstractIndex) continue
     if (isReference(block)) continue
     const text = block.text.trim()
+    if (REFERENCES_HEADING.test(text)) break
     if (index === abstractIndex) {
       abstractLevel = block.context?.headingLevel
       const inline = block.text.match(/^\s*abstract\s*[:：]\s*/i)
@@ -64,14 +71,21 @@ function sectionBlocks(blocks: DocumentBlock[]): Record<Section, Array<{ block: 
 function definitionsIn(blocks: DocumentBlock[]): Map<string, Definition[]> {
   const definitions = new Map<string, Definition[]>()
   for (const block of blocks) {
+    if (REFERENCES_HEADING.test(block.text.trim())) break
     const quotes = quotedRanges(block.text)
+    const addDefinition = (abbreviation: string, candidate: string, reverse: boolean) => {
+      if (!/^(?=(?:.*[A-Z]){2}|.*[A-Z].*\d)[A-Za-z0-9-]{2,20}$/.test(abbreviation)) return
+      const expansion = expansionFor(candidate, abbreviation)
+      if (!expansion || (reverse && expansion.toLowerCase() !== candidate.toLowerCase())) return
+      const definitionsForTerm = definitions.get(abbreviation) ?? []
+      definitionsForTerm.push({ abbreviation, expansion, referenceOnly: isReference(block) })
+      definitions.set(abbreviation, definitionsForTerm)
+    }
     for (const match of block.text.matchAll(DEFINITION_PATTERN)) {
-      if (isInsideRanges(quotes, matchStart(match))) continue
-      const expansion = expansionFor(match[1], match[2])
-      if (!expansion) continue
-      const definitionsForTerm = definitions.get(match[2]) ?? []
-      definitionsForTerm.push({ abbreviation: match[2], expansion, referenceOnly: isReference(block) })
-      definitions.set(match[2], definitionsForTerm)
+      if (!isInsideRanges(quotes, matchStart(match))) addDefinition(match[2], match[1], false)
+    }
+    for (const match of block.text.matchAll(REVERSE_DEFINITION_PATTERN)) {
+      if (!isInsideRanges(quotes, matchStart(match))) addDefinition(match[1], match[2], true)
     }
   }
   return definitions
@@ -84,10 +98,16 @@ function occurrencesIn(entries: Array<{ block: DocumentBlock; offset: number }>,
   for (const { block, offset } of entries) {
     const quotes = quotedRanges(block.text)
     const local: Occurrence[] = []
-    if (expansionPattern) {
-      for (const match of block.text.matchAll(expansionPattern)) {
+    if (expansionPattern && expansion) {
+      const reversePattern = new RegExp(`\\b${escapeRegex(abbreviation)}\\s*\\(\\s*${escapeRegex(expansion)}\\s*\\)`, 'gi')
+      for (const match of block.text.matchAll(reversePattern)) {
         const start = matchStart(match)
         if (start < offset || isInsideRanges(quotes, start)) continue
+        local.push({ block, start, end: start + match[0].length, form: 'reverse-definition' })
+      }
+      for (const match of block.text.matchAll(expansionPattern)) {
+        const start = matchStart(match)
+        if (start < offset || isInsideRanges(quotes, start) || local.some((item) => start >= item.start && start < item.end)) continue
         let end = start + match[0].length
         const suffix = block.text.slice(end).match(new RegExp(`^\\s*\\(${escapeRegex(abbreviation)}\\)`))
         if (suffix) end += suffix[0].length
@@ -116,7 +136,7 @@ export function buildAbbreviationFindings(blocks: DocumentBlock[]): Finding[] {
   for (const section of ['abstract', 'main'] as const) {
     for (const { block, offset } of sections[section]) {
       const quotes = quotedRanges(block.text)
-      for (const match of block.text.matchAll(/\b[A-Z]{2,10}\b/g)) {
+      for (const match of block.text.matchAll(DISCOVERY_PATTERN)) {
         if (matchStart(match) >= offset && !isInsideRanges(quotes, matchStart(match))) abbreviations.add(match[0])
       }
     }
@@ -125,7 +145,9 @@ export function buildAbbreviationFindings(blocks: DocumentBlock[]): Finding[] {
   const findings: Finding[] = []
   for (const abbreviation of abbreviations) {
     for (const section of ['abstract', 'main'] as const) {
-      const sources = (definitions.get(abbreviation) ?? []).filter((definition) => section === 'main' || !definition.referenceOnly)
+      const available = definitions.get(abbreviation) ?? []
+      const manuscriptDefinitions = available.filter((definition) => !definition.referenceOnly)
+      const sources = manuscriptDefinitions.length ? manuscriptDefinitions : section === 'main' ? available : []
       const expansions = [...new Map(sources.map((source) => [source.expansion.toLowerCase(), source.expansion])).values()]
       const expansion = expansions.length === 1 ? expansions[0] : undefined
       const occurrences = occurrencesIn(sections[section], abbreviation, expansion)
@@ -154,12 +176,12 @@ export function buildAbbreviationFindings(blocks: DocumentBlock[]): Finding[] {
 
       if (occurrences.length < threshold) {
         const replaceable = occurrences.filter((occurrence) => occurrence.form !== 'expansion')
-        for (const form of ['definition', 'abbreviation'] as const) {
+        for (const form of ['definition', 'reverse-definition', 'abbreviation'] as const) {
           const matching = replaceable.filter((occurrence) => occurrence.form === form)
           if (!matching.length) continue
           const key = `abbreviation:${section}:below-threshold:${abbreviation}:${form}`
           findings.push(findingFromHits(matching.map((occurrence) => hit(occurrence, key,
-            occurrence.form === 'definition' ? occurrence.block.text.slice(occurrence.start, occurrence.end).replace(/\s*\([A-Z]{2,10}\)$/, '') : expansion)), {
+            occurrence.form === 'definition' ? occurrence.block.text.slice(occurrence.start, occurrence.end).replace(/\s*\([^()]+\)$/, '') : expansion)), {
             category: 'abbreviation', subcategory: 'Below frequency threshold',
             explanation: `"${abbreviation}" occurs ${occurrences.length} time(s) in the ${sectionName}, below the threshold of ${threshold}. Use the full term without the abbreviation in this section.`,
             severity: 'medium', confidence: 0.85, details: { ...details, issueType: 'below_threshold' },

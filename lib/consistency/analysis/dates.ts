@@ -37,8 +37,17 @@ function formatDate(day: number, month: string, year: string | undefined, style:
   return `${month} ${day}${year ? `, ${year}` : ''}`
 }
 
+function isValidDate(day: number, month: number, year?: string): boolean {
+  if (month < 1 || month > 12 || day < 1) return false
+  const numericYear = year ? Number(year) : 2000
+  const leap = numericYear % 4 === 0 && (numericYear % 100 !== 0 || numericYear % 400 === 0)
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return day <= days[month - 1]
+}
+
 interface DateHit extends Hit {
   detectedStyle: 'uk' | 'us' | 'numeric'
+  invalid?: boolean
 }
 
 function writtenDateHits(blocks: DocumentBlock[], style: DateFormatPreference): DateHit[] {
@@ -48,7 +57,9 @@ function writtenDateHits(blocks: DocumentBlock[], style: DateFormatPreference): 
     const day = Number(isUk ? match[1] : match[5])
     const month = isUk ? match[2] : match[4]
     const year = isUk ? match[3] : match[6]
-    if (day < 1 || day > 31) return null
+    if (!isValidDate(day, MONTH_NAMES.indexOf(month) + 1, year)) {
+      return { key: `date_format:invalid:${isUk ? 'uk' : 'us'}:${match[0]}`, suggestion: match[0] }
+    }
 
     let suggestion = formatDate(day, month, year, style)
     const following = block.text.slice(matchEnd(match))
@@ -56,8 +67,8 @@ function writtenDateHits(blocks: DocumentBlock[], style: DateFormatPreference): 
     if (suggestion === match[0]) return null
     return { key: `date_format:${isUk ? 'uk' : 'us'}:${match[0]}`, suggestion }
   })
-  for (const hit of hits) detected.set(hit, hit.key.startsWith('date_format:uk') ? 'uk' : 'us')
-  return hits.map((hit) => ({ ...hit, detectedStyle: detected.get(hit) ?? style }))
+  for (const hit of hits) detected.set(hit, hit.key.startsWith('date_format:uk') || hit.key.startsWith('date_format:invalid:uk') ? 'uk' : 'us')
+  return hits.map((hit) => ({ ...hit, detectedStyle: detected.get(hit) ?? style, invalid: hit.key.startsWith('date_format:invalid:') }))
 }
 
 function numericDateHits(blocks: DocumentBlock[], style: DateFormatPreference): DateHit[] {
@@ -70,7 +81,7 @@ function numericDateHits(blocks: DocumentBlock[], style: DateFormatPreference): 
     let month: number | null = null
     if (first > 12 && second <= 12) [day, month] = [first, second]
     else if (second > 12 && first <= 12) [month, day] = [first, second]
-    const canConvert = day !== null && month !== null && month >= 1 && day <= 31 && year.length === 4
+    const canConvert = day !== null && month !== null && year.length === 4 && isValidDate(day, month, year)
     const suggestion = canConvert ? formatDate(day as number, MONTH_NAMES[(month as number) - 1], year, style) : match[0]
     return { key: `date_format:numeric:${match[0]}`, suggestion }
   })
@@ -83,18 +94,22 @@ export function buildDateFindings(blocks: DocumentBlock[], preferences: Editoria
   const example = STYLE_EXAMPLE[style]
 
   const written = groupHits(writtenDateHits(blocks, style)).map((group) => {
-    const detectedStyle = (group[0] as DateHit).detectedStyle
+    const { detectedStyle, invalid } = group[0] as DateHit
     const isConversion = detectedStyle !== style
     return findingFromHits(group, {
       category: 'date_format',
-      subcategory: isConversion ? `Convert to ${label} format` : 'Comma and ordinal style',
-      explanation: isConversion
+      subcategory: invalid ? 'Invalid calendar date' : isConversion ? `Convert to ${label} format` : 'Comma and ordinal style',
+      explanation: invalid
+        ? 'This date is not valid on the calendar. Confirm the intended date before changing it.'
+        : isConversion
         ? `Your house style uses the ${label} date format (${example}). This date is written in ${STYLE_LABEL[detectedStyle as DateFormatPreference]} order.`
         : style === 'uk'
           ? `UK dates are written as day, month, year with no ordinal suffix and no comma (${example}).`
           : `US dates are written as month, day, year with no ordinal suffix, a comma after the day, and a comma after the year when the sentence continues (${example}).`,
-      severity: isConversion ? 'medium' : 'low',
-      confidence: 0.9,
+      suggestion: invalid ? null : undefined,
+      status: invalid ? 'manual_review' : 'pending',
+      severity: invalid || isConversion ? 'medium' : 'low',
+      confidence: invalid ? 0.7 : 0.9,
       details: { kind: 'date_format', preference: style, detectedStyle },
     })
   })

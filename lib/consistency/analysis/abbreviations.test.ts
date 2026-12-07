@@ -89,3 +89,45 @@ test('supports inline abstracts and styled unnumbered main headings', () => {
   assert.equal(findings[0].suggestion, 'Magnetic resonance imaging (MRI)')
   assert.equal(findings[1].suggestion, 'Magnetic resonance imaging')
 })
+
+test('recognizes abbreviations with digits and hyphenated expansion words', () => {
+  const findings = findingsFor(['Introduction', 'Type 2 diabetes (T2D) was studied. T2D improved.'], 'T2D')
+  assert.equal(findings.length, 2)
+  assert.equal(findings[0].suggestion, 'Type 2 diabetes')
+  assert.equal(findings[1].suggestion, 'Type 2 diabetes')
+  const hyphenated = findingsFor(['Introduction', 'Tumor-necrosis factor (TNF) increased.'], 'TNF')
+  assert.equal(hyphenated[0].suggestion, 'Tumor-necrosis factor')
+})
+
+test('recognizes and corrects reversed definitions without double counting', () => {
+  const findings = findingsFor(['Introduction', 'MRI (magnetic resonance imaging) helped. MRI helped. MRI helped.'], 'MRI')
+  assert.equal(findings.length, 1)
+  assert.equal(findings[0].original, 'MRI (magnetic resonance imaging)')
+  assert.equal(findings[0].suggestion, 'magnetic resonance imaging (MRI)')
+  assert.equal(findings[0].details.kind === 'abbreviation' && findings[0].details.mainTextCount, 3)
+  const below = findingsFor(['Introduction', 'MRI (magnetic resonance imaging) helped.'], 'MRI')
+  assert.equal(below[0].suggestion, 'magnetic resonance imaging')
+})
+
+test('flags unknown alphanumeric abbreviations for manual review', () => {
+  for (const abbreviation of ['IL-6', 'COVID-19', 'HbA1c', 'T2D']) {
+    const findings = findingsFor(['Introduction', `${abbreviation} was measured.`], abbreviation)
+    assert.equal(findings[0]?.status, 'manual_review', abbreviation)
+    assert.equal(findings[0]?.suggestion, null)
+  }
+})
+
+test('ignores bibliography entries and uses manuscript definitions before table references', () => {
+  const contexts: ParagraphContext[] = [{ kind: 'heading' }, { kind: 'table' }, { kind: 'paragraph' }, { kind: 'heading' }, { kind: 'paragraph' }]
+  const findings = findingsFor(['Introduction', 'Molecular resonance imaging (MRI)', 'Magnetic resonance imaging (MRI) helped. MRI improved.', 'References', 'MRI. MRI. MRI.'], 'MRI', contexts)
+  assert.equal(findings.length, 2)
+  assert.ok(findings.every((finding) => finding.details.kind === 'abbreviation' && finding.details.mainTextCount === 2))
+  assert.ok(findings.every((finding) => finding.suggestion === 'Magnetic resonance imaging'))
+  assert.ok(findings.every((finding) => finding.locations.every((location) => location.blockId === 'p-2')))
+})
+
+test('does not infer definitions from ordinary parenthetical words or quotes', () => {
+  assert.equal(findingsFor(['Introduction', 'This is the answer (the). THE was repeated.'], 'the').length, 0)
+  const quoted = findingsFor(['Introduction', '“Magnetic resonance imaging (MRI)” was quoted. MRI helped.'], 'MRI')
+  assert.equal(quoted[0].status, 'manual_review')
+})
