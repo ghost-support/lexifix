@@ -8,6 +8,7 @@ const newsreader = Newsreader({ subsets: ['latin'], variable: '--font-display' }
 
 export const metadata: Metadata = {
   title: 'LexiFix',
+  icons: { icon: '/lexifix-mark.svg' },
   description:
     'Find spelling, punctuation, abbreviation, number, and proper-noun inconsistencies across a manuscript, then review each one before exporting.',
 }
