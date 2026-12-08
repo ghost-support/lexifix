@@ -136,6 +136,12 @@ export interface Finding {
 
 export type StageStatus = 'queued' | 'running' | 'complete'
 
+export interface StageProgress {
+  status: StageStatus
+  percent: number
+  detail?: string
+}
+
 export interface AnalysisResult {
   findings: Finding[]
   /** The paragraphs the findings were computed from; locations index into these. */
@@ -147,7 +153,7 @@ export interface AnalysisResult {
 
 export interface AnalysisState {
   status: 'idle' | 'running' | 'complete'
-  progress: Record<CategoryId, StageStatus>
+  progress: Record<CategoryId, StageProgress>
   startedAt: string | null
   result: AnalysisResult | null
 }
