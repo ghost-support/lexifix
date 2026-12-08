@@ -28,4 +28,5 @@ export const CATEGORY_RULES: Record<CategoryId, CategoryRule> = {
   date_format: buildDateFindings,
   data_usage: buildDataUsageFindings,
   first_person: buildFirstPersonFindings,
+  ai_issues: () => [],
 }

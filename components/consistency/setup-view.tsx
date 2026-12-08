@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { ArrowDown, CircleCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { startAnalysis, useSession } from '@/lib/consistency/store'
@@ -8,6 +9,7 @@ import { UploadPanel } from './upload-panel'
 
 export function SetupView() {
   const { document: manuscript, preferences, analysis } = useSession()
+  const [includeAi, setIncludeAi] = useState(false)
 
   return (
     <fieldset disabled={analysis.status === 'running'} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -24,11 +26,13 @@ export function SetupView() {
               Run the check
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              {manuscript
-                ? `Checks ${manuscript.fileName} in your browser. The text is not uploaded to a server.`
-                : 'Upload a .docx manuscript to begin. Findings are computed from its text in your browser.'}
+              Rule-based checks run in your browser. Optional AI review sends the extracted document text to the server and NVIDIA NIM for analysis.
             </p>
           </div>
+          <label className="flex items-start gap-3 text-sm leading-relaxed">
+            <input type="checkbox" checked={includeAi} onChange={(event) => setIncludeAi(event.target.checked)} className="mt-1 size-4" />
+            <span>Include AI review. I understand my manuscript text is sent to NVIDIA NIM and handled under NVIDIA’s service terms. Do not enable this for confidential material unless you have permission to share it.</span>
+          </label>
           {analysis.status === 'complete' && analysis.result && (
             <div className="results-ready flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
               <div className="flex items-start gap-3">
@@ -60,7 +64,7 @@ export function SetupView() {
             className="self-start"
             disabled={!manuscript}
             onClick={() => {
-              if (manuscript) void startAnalysis(preferences, manuscript)
+              if (manuscript) void startAnalysis(preferences, manuscript, includeAi)
             }}
           >
             {analysis.status === 'running' ? 'Checking…' : analysis.status === 'complete' ? 'Run check again' : 'Run consistency check'}

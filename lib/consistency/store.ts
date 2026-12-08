@@ -80,7 +80,7 @@ export function setPreferences(update: (preferences: EditorialPreferences) => Ed
   return updateSession((session) => ({ ...session, preferences: update(session.preferences) }))
 }
 
-export async function startAnalysis(preferences: EditorialPreferences, manuscript: ExtractedDocument) {
+export async function startAnalysis(preferences: EditorialPreferences, manuscript: ExtractedDocument, includeAi: boolean) {
   await updateSession((session) => ({
     ...session,
     activeTarget: null,
@@ -92,7 +92,7 @@ export async function startAnalysis(preferences: EditorialPreferences, manuscrip
     },
   }))
 
-  const request = { paragraphs: manuscript.paragraphs, paragraphContexts: manuscript.paragraphContexts, wordCount: manuscript.wordCount, preferences }
+  const request = { paragraphs: manuscript.paragraphs, paragraphContexts: manuscript.paragraphContexts, wordCount: manuscript.wordCount, preferences, includeAi }
   const result = await consistencyApi.runAnalysis(request, (progress) =>
     updateSession((session) => ({ ...session, analysis: { ...session.analysis, progress } })),
   )
@@ -122,7 +122,8 @@ export function acceptPendingInCategory(category: CategoryId) {
 
 /** Entities are only bulk-accepted once verified; identified entities need a review first. */
 export function isBulkAcceptable(finding: Finding): boolean {
-  if (finding.status !== 'pending') return false
+  if (finding.status !== 'pending' || !finding.suggestion) return false
+  if (finding.details.kind === 'ai') return false
   if (finding.details.kind === 'proper_noun') return finding.details.verification === 'verified'
   return true
 }

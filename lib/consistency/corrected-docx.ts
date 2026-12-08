@@ -99,8 +99,9 @@ export async function buildCorrectedDocx({
   for (const paragraph of Array.from(document.getElementsByTagNameNS(WORDPROCESSING_NS, 'p'))) {
     const runs = textRuns(paragraph)
     const raw = runs.map((run) => run.text).join('')
-    const { text, offsets } = normalizeWithOffsets(raw)
-    if (text.length === 0) continue
+    const text = raw
+    const offsets = Array.from({ length: raw.length }, (_, index) => index)
+    if (text.trim().length === 0) continue
 
     const block = blockByIndex.get(nonEmptyIndex)
     nonEmptyIndex += 1
@@ -159,30 +160,6 @@ function groupAcceptedEdits(findings: Finding[]): Map<string, RequestedEdit[]> {
     }
   }
   return editsByBlock
-}
-
-/** Mirrors the whitespace normalization in docx.ts and maps each normalized character to its raw offset. */
-function normalizeWithOffsets(raw: string): { text: string; offsets: number[] } {
-  let text = ''
-  const offsets: number[] = []
-  for (const match of raw.matchAll(/\s+|\S/g)) {
-    const token = match[0]
-    const position = match.index ?? 0
-    if (/^\s/.test(token)) {
-      if (text.length > 0) {
-        text += ' '
-        offsets.push(position)
-      }
-    } else {
-      text += token
-      offsets.push(position)
-    }
-  }
-  if (text.endsWith(' ')) {
-    text = text.slice(0, -1)
-    offsets.pop()
-  }
-  return { text, offsets }
 }
 
 function rawParagraphText(paragraph: Element): string {
