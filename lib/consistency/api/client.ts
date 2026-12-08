@@ -2,7 +2,7 @@ import { runAiReview } from './ai-review'
 import { buildBlocks, CATEGORY_RULES } from '../analysis'
 import { CATEGORY_IDS } from '../categories'
 import { istTimestamp } from '../format'
-import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, ParagraphContext, StageStatus } from '../types'
+import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, ParagraphContext, StageProgress, StageStatus } from '../types'
 
 /*
  * Analysis API boundary. The browser runs the consistency rules over the
@@ -19,14 +19,15 @@ export interface AnalysisRequest {
   includeAi: boolean
 }
 
-export type AnalysisProgressHandler = (progress: Record<CategoryId, StageStatus>) => void
+export type AnalysisProgressHandler = (progress: Record<CategoryId, StageProgress>) => void
 
 export interface ConsistencyApi {
   runAnalysis(request: AnalysisRequest, onProgress: AnalysisProgressHandler): Promise<AnalysisResult>
 }
 
-function createProgress(status: StageStatus): Record<CategoryId, StageStatus> {
-  return Object.fromEntries(CATEGORY_IDS.map((id) => [id, status])) as Record<CategoryId, StageStatus>
+function createProgress(status: StageStatus): Record<CategoryId, StageProgress> {
+  const percent = status === 'complete' ? 100 : 0
+  return Object.fromEntries(CATEGORY_IDS.map((id) => [id, { status, percent }])) as Record<CategoryId, StageProgress>
 }
 
 // Yields to the browser so each stage's "running" state renders before its rules run.
@@ -41,26 +42,29 @@ export function createLocalAnalysisApi(): ConsistencyApi {
 
       const findings: Finding[] = []
       for (const id of CATEGORY_IDS.filter((category) => category !== 'ai_issues')) {
-        progress[id] = 'running'
+        progress[id] = { status: 'running', percent: 0 }
         onProgress({ ...progress })
         await nextTask()
         findings.push(...CATEGORY_RULES[id](blocks, preferences))
-        progress[id] = 'complete'
+        progress[id] = { status: 'complete', percent: 100 }
         onProgress({ ...progress })
       }
 
       let aiReview: AnalysisResult['aiReview'] = { status: 'skipped' }
       if (includeAi) {
-        progress.ai_issues = 'running'
+        progress.ai_issues = { status: 'running', percent: 0, detail: 'Preparing AI review' }
         onProgress({ ...progress })
         try {
-          findings.push(...await runAiReview(blocks, preferences, findings))
+          findings.push(...await runAiReview(blocks, preferences, findings, ({ percent, detail }) => {
+            progress.ai_issues = { status: 'running', percent, detail }
+            onProgress({ ...progress })
+          }))
           aiReview = { status: 'complete' }
         } catch (error) {
           aiReview = { status: 'failed', message: error instanceof Error ? error.message : 'AI review could not be completed.' }
         }
       }
-      progress.ai_issues = 'complete'
+      progress.ai_issues = { status: 'complete', percent: 100 }
       onProgress({ ...progress })
 
       return {

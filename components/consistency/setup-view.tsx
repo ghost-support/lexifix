@@ -26,12 +26,12 @@ export function SetupView() {
               Run the check
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Rule-based checks run in your browser. Optional AI review sends the extracted document text to the server and an external model provider.
+              Rule-based checks run in your browser. Optional AI review sends the extracted document text to the server and NVIDIA NIM for analysis.
             </p>
           </div>
           <label className="flex items-start gap-3 text-sm leading-relaxed">
             <input type="checkbox" checked={includeAi} onChange={(event) => setIncludeAi(event.target.checked)} className="mt-1 size-4" />
-            <span>Include AI review. I understand the model provider may retain my manuscript text and responses to improve its models. Do not enable this for confidential material unless you have permission to share it.</span>
+            <span>Include AI review. I understand my manuscript text is sent to NVIDIA NIM and handled under NVIDIA’s service terms. Do not enable this for confidential material unless you have permission to share it.</span>
           </label>
           {analysis.status === 'complete' && analysis.result && (
             <div className="results-ready flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
