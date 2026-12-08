@@ -70,6 +70,39 @@ test('skips the document-wide pass for a single short segment', async () => {
   assert.deepEqual(modes, ['context', 'chunk'])
 })
 
+test('review processes document chunks concurrently with a bounded worker pool', async () => {
+  const preferences: EditorialPreferences = {
+    spelling: 'british',
+    serialComma: 'use',
+    dateFormat: 'uk',
+    numberRules: { unitsAsNumerals: true, spellOutSentenceStart: true, flagMixedSentences: true },
+  }
+  let active = 0
+  let peakActive = 0
+  const progress: string[] = []
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as { mode: string }
+    if (body.mode !== 'context') {
+      active += 1
+      peakActive = Math.max(peakActive, active)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      active -= 1
+    }
+    return Response.json(body.mode === 'context' ? { context: 'Document context.' } : { findings: [] })
+  }
+  try {
+    const blocks = Array.from({ length: 12 }, (_, index) => ({ id: `p-${index}`, index, text: 'a'.repeat(2400) }))
+    await runAiReview(blocks, preferences, [], ({ detail }) => progress.push(detail))
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  assert.ok(peakActive > 1, 'more than one model call should be active at once')
+  assert.ok(peakActive <= 4, 'parallel calls should respect the worker limit')
+  assert.ok(progress.some((detail) => detail.includes('12 of 12 complete')))
+})
+
 test('final consistency review is sent in bounded batches with incremental progress', async () => {
   const preferences: EditorialPreferences = {
     spelling: 'british',
@@ -93,5 +126,5 @@ test('final consistency review is sent in bounded batches with incremental progr
 
   assert.equal(modes.filter((mode) => mode === 'chunk').length, 3)
   assert.equal(modes.filter((mode) => mode === 'final').length, 2)
-  assert.ok(progress.includes('Comparing document-wide consistency 2 of 2'))
+  assert.ok(progress.some((detail) => detail.includes('Comparing document-wide consistency: 2 of 2 complete')))
 })

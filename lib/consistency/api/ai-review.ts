@@ -4,6 +4,7 @@ import type { DocumentBlock, EditorialPreferences, Finding } from '../types'
 const MAX_DOCUMENT_CHARS = 180000
 const CHUNK_CHARS = 2500
 const SEGMENT_OVERLAP = 250
+const REVIEW_CONCURRENCY = 4
 
 type Segment = { id: string; text: string; kind: string; offset: number }
 export type AiReviewProgress = { percent: number; detail: string }
@@ -101,20 +102,52 @@ export async function runAiReview(
   completedSteps += 1
   reportProgress('Document context ready')
 
-  const findings: Finding[] = []
-  for (const [index, chunk] of chunks.entries()) {
-    reportProgress(`Reviewing text chunk ${index + 1} of ${chunks.length}`)
-    const response = aiFindingsSchema.parse(await callReview('chunk', chunk, preferences, context))
-    findings.push(...locateFindings(response.findings, segments, [...existing, ...findings]))
-    completedSteps += 1
-    reportProgress(`Reviewed text chunk ${index + 1} of ${chunks.length}`)
+  async function reviewInParallel(batches: Segment[][], mode: 'chunk' | 'final', label: string) {
+    const results: AiFinding[][] = Array.from({ length: batches.length }, () => [])
+    let nextIndex = 0
+    let active = 0
+    let phaseCompleted = 0
+    let firstError: unknown
+    let hasFailed = false
+
+    const workers = Array.from({ length: Math.min(REVIEW_CONCURRENCY, batches.length) }, async () => {
+      while (true) {
+        if (hasFailed) return
+        const index = nextIndex++
+        if (index >= batches.length) return
+
+        active += 1
+        reportProgress(`${label}: ${phaseCompleted} of ${batches.length} complete · ${active} in progress`)
+        try {
+          const response = aiFindingsSchema.parse(await callReview(mode, batches[index], preferences, context))
+          results[index] = response.findings
+          phaseCompleted += 1
+          completedSteps += 1
+          active -= 1
+          reportProgress(`${label}: ${phaseCompleted} of ${batches.length} complete · ${active} in progress`)
+        } catch (error) {
+          active -= 1
+          if (!hasFailed) firstError = error
+          hasFailed = true
+          reportProgress(`${label}: ${phaseCompleted} of ${batches.length} complete · ${active} in progress`)
+        }
+      }
+    })
+
+    await Promise.all(workers)
+    if (hasFailed) throw firstError
+    return results
   }
 
-  for (const [index, finalChunk] of finalChunks.entries()) {
-    reportProgress(`Comparing document-wide consistency ${index + 1} of ${finalChunks.length}`)
-    const final = aiFindingsSchema.parse(await callReview('final', finalChunk, preferences, context))
-    findings.push(...locateFindings(final.findings, segments, [...existing, ...findings]))
-    completedSteps += 1
+  const findings: Finding[] = []
+  const chunkResults = await reviewInParallel(chunks, 'chunk', 'Reviewing text chunks')
+  for (const result of chunkResults) {
+    findings.push(...locateFindings(result, segments, [...existing, ...findings]))
+  }
+
+  const finalResults = await reviewInParallel(finalChunks, 'final', 'Comparing document-wide consistency')
+  for (const result of finalResults) {
+    findings.push(...locateFindings(result, segments, [...existing, ...findings]))
   }
   reportProgress('AI review complete')
   return findings
