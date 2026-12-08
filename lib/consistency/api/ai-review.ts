@@ -4,7 +4,7 @@ import type { DocumentBlock, EditorialPreferences, Finding } from '../types'
 const MAX_DOCUMENT_CHARS = 180000
 const CHUNK_CHARS = 2500
 const SEGMENT_OVERLAP = 250
-const REVIEW_CONCURRENCY = 4
+const REVIEW_CONCURRENCY = 40
 
 type Segment = { id: string; text: string; kind: string; offset: number }
 export type AiReviewProgress = { percent: number; detail: string }
@@ -66,15 +66,31 @@ export function locateFindings(proposals: AiFinding[], segments: Segment[], exis
 }
 
 async function callReview(mode: 'context' | 'chunk' | 'final', blocks: Segment[], preferences: EditorialPreferences, context = '') {
-  const response = await fetch('/api/ai-review', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode, blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })), preferences, context }),
-  })
-  if (!response.ok) {
-    const payload = await response.json() as { error?: string }
-    throw new Error(payload.error || 'AI review could not be completed. The rule-based findings are still available; try again later.')
+  const body = JSON.stringify({ mode, blocks: blocks.map(({ id, text, kind }) => ({ id, text, kind })), preferences, context })
+  let rateLimitRetries = 0
+
+  while (true) {
+    const response = await fetch('/api/ai-review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+    })
+    if (response.status === 429) {
+      rateLimitRetries += 1
+      if (rateLimitRetries > 6) {
+        throw new Error('AI review is still at capacity. Please try again later.')
+      }
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(60_000, retryAfter * 1000)
+        : 1_000
+      await new Promise((resolve) => setTimeout(resolve, waitMs + Math.round(Math.random() * 500)))
+      continue
+    }
+    if (!response.ok) {
+      const payload = await response.json() as { error?: string }
+      throw new Error(payload.error || 'AI review could not be completed. The rule-based findings are still available; try again later.')
+    }
+    return response.json() as Promise<unknown>
   }
-  return response.json() as Promise<unknown>
 }
 
 export async function runAiReview(

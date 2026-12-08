@@ -92,15 +92,15 @@ test('review processes document chunks concurrently with a bounded worker pool',
     return Response.json(body.mode === 'context' ? { context: 'Document context.' } : { findings: [] })
   }
   try {
-    const blocks = Array.from({ length: 12 }, (_, index) => ({ id: `p-${index}`, index, text: 'a'.repeat(2400) }))
+    const blocks = Array.from({ length: 60 }, (_, index) => ({ id: `p-${index}`, index, text: 'a'.repeat(2400) }))
     await runAiReview(blocks, preferences, [], ({ detail }) => progress.push(detail))
   } finally {
     globalThis.fetch = originalFetch
   }
 
   assert.ok(peakActive > 1, 'more than one model call should be active at once')
-  assert.ok(peakActive <= 4, 'parallel calls should respect the worker limit')
-  assert.ok(progress.some((detail) => detail.includes('12 of 12 complete')))
+  assert.equal(peakActive, 40, 'parallel calls should use the full bounded worker pool')
+  assert.ok(progress.some((detail) => detail.includes('60 of 60 complete')))
 })
 
 test('final consistency review is sent in bounded batches with incremental progress', async () => {

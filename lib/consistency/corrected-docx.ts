@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { istTimestamp } from './format'
+import { istWordTimestamp } from './format'
 import type { DocumentBlock, Finding } from './types'
 
 const WORDPROCESSING_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -86,7 +86,7 @@ export async function buildCorrectedDocx({
   const revisions: RevisionContext = {
     document,
     author: authorName,
-    date: istTimestamp(),
+    date: istWordTimestamp(),
     nextId: nextRevisionId(document),
   }
   const blockByIndex = new Map(blocks.map((block) => [block.index, block]))

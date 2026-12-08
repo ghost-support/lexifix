@@ -16,6 +16,21 @@ export function istTimestamp(date = new Date()): string {
   return new Date(date.getTime() + IST_OFFSET_MS).toISOString().replace(/\.\d{3}Z$/, '+05:30')
 }
 
+export function istWordTimestamp(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}:${values.second}`
+}
+
 export function formatDate(iso: string): string {
   const formatted = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata',
