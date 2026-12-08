@@ -25,6 +25,57 @@
   --status-pending: #315783;
   --status-review: #805200;
   --radius: 0.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #1c1b19;
+  --foreground: #f7f5ef;
+  --card: #252421;
+  --card-foreground: #f7f5ef;
+  --popover: #252421;
+  --popover-foreground: #f7f5ef;
+  --primary: #65aeb1;
+  --primary-foreground: #101f20;
+  --secondary: #302f2b;
+  --secondary-foreground: #f7f5ef;
+  --muted: #302f2b;
+  --muted-foreground: #c0bbb1;
+  --accent: #d6a34e;
+  --accent-foreground: #1c1b19;
+  --destructive: #e27a59;
+  --border: #45433d;
+  --input: #45433d;
+  --ring: #65aeb1;
+  --status-pending: #a5c0e2;
+  --status-review: #e5c16b;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not(.dark) {
+    --background: #1c1b19;
+    --foreground: #f7f5ef;
+    --card: #252421;
+    --card-foreground: #f7f5ef;
+    --popover: #252421;
+    --popover-foreground: #f7f5ef;
+    --primary: #65aeb1;
+    --primary-foreground: #101f20;
+    --secondary: #302f2b;
+    --secondary-foreground: #f7f5ef;
+    --muted: #302f2b;
+    --muted-foreground: #c0bbb1;
+    --accent: #d6a34e;
+    --accent-foreground: #1c1b19;
+    --destructive: #e27a59;
+    --border: #45433d;
+    --input: #45433d;
+    --ring: #65aeb1;
+    --status-pending: #a5c0e2;
+    --status-review: #e5c16b;
+    color-scheme: dark;
+  }
 }
 
 @theme inline {
@@ -63,9 +114,31 @@
     animation: results-arrive 450ms ease-out both;
   }
 
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    transition: transform 160ms ease, box-shadow 160ms ease;
+  }
+
+  button:not(:disabled):hover,
+  [role='button']:not([aria-disabled='true']):hover {
+    transform: translateY(-1px);
+  }
+
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    transform: translateY(0) scale(0.98);
+  }
+
   @keyframes results-arrive {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role='button'] {
+    transition: none !important;
   }
 }
 
