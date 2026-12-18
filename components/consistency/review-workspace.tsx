@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { CATEGORIES } from '@/lib/consistency/categories'
 import { Button } from '@/components/ui/button'
 import { buildFindingsCsv, downloadFile } from '@/lib/consistency/export'
 import {
@@ -24,12 +25,13 @@ const fieldClassName =
 
 export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
+  const [category, setCategory] = useState('')
   const [query, setQuery] = useState('')
   const { activeTarget, document: manuscript } = useSession()
 
   const selected = result.findings.find((finding) => finding.id === activeTarget?.findingId) ?? null
   const visibleFindings = result.findings.filter(
-    (finding) => matchesFilter(finding, filter) && matchesSearch(finding, query),
+    (finding) => (!category || finding.category === category) && matchesFilter(finding, filter) && matchesSearch(finding, query),
   )
   const score = consistencyScore(result.findings, result.analyzedWordCount)
   const selectedIndex = visibleFindings.findIndex((finding) => finding.id === selected?.id)
@@ -49,12 +51,12 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
   return (
     <div className="flex flex-col gap-6">
       <p role={result.aiReview.status === 'failed' ? 'alert' : 'status'} className="rounded-lg border bg-card p-4 text-sm text-foreground">
-        {result.aiReview.status === 'complete' ? 'AI review completed alongside the rule-based checks.' : result.aiReview.status === 'failed' ? result.aiReview.message : 'AI review was not enabled; only rule-based checks were run.'}
+        {result.aiReview.status === 'complete' ? 'AI review completed alongside the rule-based checks.' : result.aiReview.status === 'failed' ? result.aiReview.message : 'Local review complete. Your manuscript was checked in this browser.'}
       </p>
       <ReviewSummary findings={result.findings} score={score} wordCount={result.analyzedWordCount} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+        <div className="grid gap-3 sm:grid-cols-[9rem_13rem_minmax(0,1fr)]">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Status
             <select
@@ -67,6 +69,15 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
                 <option key={status} value={status}>
                   {STATUS_LABEL[status]}
                 </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Category
+            <select className={fieldClassName} value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option value="">All categories</option>
+              {CATEGORIES.filter(({ id }) => result.findings.some((finding) => finding.category === id)).map(({ id, label }) => (
+                <option key={id} value={id}>{label}</option>
               ))}
             </select>
           </label>

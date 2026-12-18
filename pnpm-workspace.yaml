@@ -1,5 +1,9 @@
 pmOnFail: ignore
 
+# tsx uses esbuild's platform package without running its postinstall script.
+allowBuilds:
+  esbuild: false
+
 minimumReleaseAgeExclude:
   - '@next/*'
   - next

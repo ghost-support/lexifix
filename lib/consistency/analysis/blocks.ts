@@ -39,6 +39,21 @@ export function quotedRanges(text: string): Array<[number, number]> {
       open = -1
     }
   }
+  // Treat links, email addresses, DOIs and single-quoted text as protected
+  // spans too. Apostrophes within words do not open or close a quotation.
+  for (const match of text.matchAll(/(?:https?:\/\/|www\.|\b10\.\d{4,9}\/)\S+|(?<![\w.+-])[\w.+-]+@[\w.-]+|(?<!\w)['‘][^'’\n]+['’](?!\w)/gi)) {
+    ranges.push([match.index - 1, match.index + match[0].length])
+  }
+  return ranges
+}
+
+// A block is scanned by multiple rules and once per discovered abbreviation.
+const protectedSpans = new WeakMap<DocumentBlock, { text: string; ranges: Array<[number, number]> }>()
+export function protectedRanges(block: DocumentBlock) {
+  const cached = protectedSpans.get(block)
+  if (cached && cached.text === block.text) return cached.ranges
+  const ranges = quotedRanges(block.text)
+  protectedSpans.set(block, { text: block.text, ranges })
   return ranges
 }
 
@@ -60,7 +75,7 @@ export function findHits(
 ): Hit[] {
   const hits: Hit[] = []
   for (const block of blocks) {
-    const quotes = quotedRanges(block.text)
+    const quotes = protectedRanges(block)
     for (const match of block.text.matchAll(pattern)) {
       const start = matchStart(match)
       if (isInsideRanges(quotes, start)) continue
@@ -132,6 +147,7 @@ export function mostFrequent(counts: Map<string, number>): string {
 }
 
 export function matchCase(source: string, target: string): string {
+  if (source.length > 1 && /^[A-Z]+$/.test(source)) return target.toUpperCase()
   const first = source.charAt(0)
   const isCapitalised = first !== first.toLowerCase()
   return isCapitalised ? target.charAt(0).toUpperCase() + target.slice(1) : target

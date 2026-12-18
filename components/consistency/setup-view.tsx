@@ -26,12 +26,13 @@ export function SetupView() {
               Run the check
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Rule-based checks run in your browser. Optional AI review checks the extracted document text for additional issues.
+              Your browser checks spelling, US/UK usage, hyphens and en dashes, serial commas, capitalization,
+              abbreviations and numbers. Local checks stop at the references heading.
             </p>
           </div>
           <label className="flex items-start gap-3 text-sm leading-relaxed">
             <input type="checkbox" checked={includeAi} onChange={(event) => setIncludeAi(event.target.checked)} className="mt-1 size-4" />
-            <span>Include AI review.</span>
+            <span>Include optional AI review and send extracted text for analysis.</span>
           </label>
           {analysis.status === 'complete' && analysis.result && (
             <div className="results-ready flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
