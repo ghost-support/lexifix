@@ -2,7 +2,8 @@ import JSZip from 'jszip'
 import { istTimestamp } from './format'
 import type { ExtractedDocument, ParagraphContext } from './types'
 
-export const MAX_DOCX_BYTES = 25 * 1024 * 1024
+const MAX_DOCX_MB = 100
+export const MAX_DOCX_BYTES = MAX_DOCX_MB * 1024 * 1024
 const WORDPROCESSING_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const EXTENDED_PROPERTIES_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/extended-properties'
 
@@ -62,7 +63,7 @@ export async function extractDocx(file: File): Promise<ExtractedDocument> {
     throw new DocumentUploadError('The file is empty.')
   }
   if (file.size > MAX_DOCX_BYTES) {
-    throw new DocumentUploadError('The file is larger than 25 MB.')
+    throw new DocumentUploadError(`The file is larger than ${MAX_DOCX_MB} MB.`)
   }
 
   let zip: JSZip
