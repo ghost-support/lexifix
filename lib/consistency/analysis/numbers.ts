@@ -1,15 +1,22 @@
 import type { DocumentBlock, EditorialPreferences, Finding } from '../types'
-import { findHits, findingFromHits, groupHits, matchCase, matchStart, type Hit } from './blocks'
+import { findHits, protectedRanges, isInsideRanges, findingFromHits, groupHits, matchCase, matchStart, type Hit } from './blocks'
 
 const DIGIT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const TEEN_WORDS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
 const TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
-const UNIT = '(?:minutes?|hours?|seconds?|days?|weeks?|months?|years?|km|kg|mg|ml|cm|mm|percent)\\b|%'
+const UNIT = '(?:minutes?|hours?|seconds?|days?|weeks?|months?|years?|km|kg|mg|ml|cm|mm|m|g|l|µg|μg|ms|hz|mmhg|°[cf]|kilograms?|grams?|kilomet(?:er|re)s?|met(?:er|re)s?|lit(?:er|re)s?|percent|per\\s+cent)\\b|%'
 
 const UNIT_AHEAD = new RegExp(`^\\s*(?:${UNIT})`, 'i')
 const DIGIT_WORD_BEFORE_UNIT = new RegExp(`\\b(${DIGIT_WORDS.join('|')})(?=\\s+(?:${UNIT}))`, 'gi')
 
 // A single digit that is not part of a larger number, decimal, or code.
+const RANGE_EDGE = /[-‐‑–—−]/
+function inRange(text: string, index: number, length: number) {
+  const before = text.slice(Math.max(0, index - 12), index).trimEnd()
+  const after = text.slice(index + length, index + length + 12).trimStart()
+  return RANGE_EDGE.test(before.slice(-1)) || RANGE_EDGE.test(after[0] ?? '')
+}
+
 const SINGLE_DIGIT = /(?<![\w.,:%/=<>+-])(\d)(?![\w%/:-]|[.,]\d)/g
 const SINGLE_DIGIT_TOKEN = /(?<![\w.,:%/=-])\d(?![\w%/:-]|[.,]\d)/
 const TWO_DIGIT_TOKEN = /(?<![\w.,:%/-])\d{2}(?![\w%/:-]|\d|[.,]\d)/
@@ -20,7 +27,7 @@ const SPELLED_NUMBER_TOKEN = new RegExp(`\\b(?:${[...DIGIT_WORDS, ...TEEN_WORDS,
 const NUMERAL = /(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%|\s+per\s?cent\b)?(?=[\s,;:)]|$)/g
 
 // Digits after these words are identifiers (Table 1, Wave 2, n = 3) rather than quantities.
-const IDENTIFIER_BEFORE = /(?:\b(?:table|figure|fig\.|section|step|study|wave|grade|stage|level|chapter|experiment|item|question|version|no\.|trial|page|round|phase|condition|group|session|set|model|type)|=|<|>|\bn)\s*$/i
+const IDENTIFIER_BEFORE = /(?:\b(?:table|figure|fig\.|eq\.|p\.|pp\.|ref\.|section|step|study|wave|grade|stage|level|chapter|experiment|item|question|version|no\.|trial|page|round|phase|condition|group|session|set|model|type)|=|<|>|\bn)\s*$/i
 
 // Days in dates ("December 6", "6 December") are handled by the date rule.
 const MONTH_NAME = '(?:January|February|March|April|May|June|July|August|September|October|November|December)'
@@ -64,16 +71,20 @@ interface SentenceStartHit extends Hit {
 }
 
 function sentenceStartHits(blocks: DocumentBlock[], preferences: EditorialPreferences): SentenceStartHit[] {
-  const percentWord = preferences.spelling === 'british' ? 'per cent' : 'percent'
+  const percentWord = preferences.spelling !== 'american' ? 'per cent' : 'percent'
   const hits: SentenceStartHit[] = []
   for (const block of blocks) {
+    if (block.context?.kind === 'heading' || block.context?.kind === 'table') continue
+    const quotes = protectedRanges(block)
     for (const match of block.text.matchAll(NUMERAL)) {
       const start = matchStart(match)
-      if (!isSentenceStart(block.text, start)) continue
+      if (isInsideRanges(quotes, start) || !isSentenceStart(block.text, start)) continue
+      if (inRange(block.text, start, match[0].length) || MONTH_AHEAD.test(block.text.slice(start + match[0].length))) continue
+      if (/^\s*\($/.test(block.text.slice(0, start))) continue
       const [original, integerPart, decimalPart, percent] = match
       const atParagraphStart = block.text.slice(0, start).trim() === ''
       // Section numbers and numbered headings, such as "3.2 Methods" or "2 Results".
-      if (atParagraphStart && (decimalPart || (block.text.length < 80 && /^\s+[A-Z]/.test(block.text.slice(start + original.length)))))
+      if (atParagraphStart && block.text.length < 80 && /^\s+[A-Z][^.!?]*$/.test(block.text.slice(start + original.length)))
         continue
 
       const value = Number(integerPart.replace(/,/g, ''))
@@ -81,7 +92,7 @@ function sentenceStartHits(blocks: DocumentBlock[], preferences: EditorialPrefer
       const needsReview = Boolean(decimalPart) || isYear || value >= 1_000_000
       const words = needsReview ? '' : numberToWords(value) + (percent ? ` ${percentWord}` : '')
       hits.push({
-        key: `number_format:sentence-start:${original.toLowerCase()}`,
+        key: `number_format:sentence-start:${integerPart}:${decimalPart ?? 'whole'}:${percent ? 'percent' : 'plain'}`,
         original,
         suggestion: needsReview ? original : matchCase('A', words),
         block,
@@ -97,20 +108,23 @@ function sentenceStartHits(blocks: DocumentBlock[], preferences: EditorialPrefer
 function spellOutHits(blocks: DocumentBlock[], unitsAsNumerals: boolean, skipSentenceStart: boolean): Hit[] {
   return findHits(blocks, SINGLE_DIGIT, (match, block) => {
     const start = matchStart(match)
+    if (block.context?.kind === 'heading' || block.context?.kind === 'table' || inRange(block.text, start, 1)) return null
     if (skipSentenceStart && isSentenceStart(block.text, start)) return null
     if (IDENTIFIER_BEFORE.test(block.text.slice(Math.max(0, start - 30), start))) return null
     if (unitsAsNumerals && UNIT_AHEAD.test(block.text.slice(start + 1))) return null
     if (MONTH_BEFORE.test(block.text.slice(Math.max(0, start - 12), start)) || MONTH_AHEAD.test(block.text.slice(start + 1)))
       return null
-    return { key: 'number_format:spell-out', suggestion: DIGIT_WORDS[Number(match[1])] }
+    return { key: `number_format:spell-out:${match[1]}`, suggestion: matchCase(isSentenceStart(block.text, start) ? 'A' : 'a', DIGIT_WORDS[Number(match[1])]) }
   })
 }
 
 function unitNumeralHits(blocks: DocumentBlock[], skipSentenceStart: boolean): Hit[] {
   return findHits(blocks, DIGIT_WORD_BEFORE_UNIT, (match, block) => {
+    if (block.context?.kind === 'heading' || block.context?.kind === 'table') return null
+    if (inRange(block.text, matchStart(match), match[0].length)) return null
     if (skipSentenceStart && isSentenceStart(block.text, matchStart(match))) return null
     return {
-      key: 'number_format:unit-numeral',
+      key: `number_format:unit-numeral:${match[1].toLowerCase()}`,
       suggestion: String(DIGIT_WORDS.indexOf(match[1].toLowerCase())),
     }
   })
@@ -119,15 +133,26 @@ function unitNumeralHits(blocks: DocumentBlock[], skipSentenceStart: boolean): H
 function mixedSentenceHits(blocks: DocumentBlock[]): Hit[] {
   const hits: Hit[] = []
   for (const block of blocks) {
-    for (const match of block.text.matchAll(/[^.!?]+[.!?]*/g)) {
+    if (block.context?.kind === 'heading' || block.context?.kind === 'table') continue
+    const quotes = protectedRanges(block)
+    for (const match of block.text.matchAll(/(?:[^.!?]|\.(?=\d))+[.!?]*/g)) {
       const raw = match[0]
       const sentence = raw.trim()
-      const hasSingleDigit = SINGLE_DIGIT_TOKEN.test(sentence)
-      const hasDoubleDigit = TWO_DIGIT_TOKEN.test(sentence)
-      if (!(hasSingleDigit && hasDoubleDigit) && !(NUMERIC_TOKEN.test(sentence) && SPELLED_NUMBER_TOKEN.test(sentence))) continue
+      if (quotes.some(([open, close]) => open < matchStart(match) + raw.length && close > matchStart(match))) continue
+      // Exempt quantities should not trigger a second warning about style.
+      const prose = sentence.replace(/\b\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+)?\b/g, (token, index: number) => {
+        const before = sentence.slice(0, index)
+        const after = sentence.slice(index + token.length)
+        if (token.includes('.') || RANGE_EDGE.test(token) || IDENTIFIER_BEFORE.test(before) || UNIT_AHEAD.test(after) ||
+          MONTH_AHEAD.test(after) || MONTH_BEFORE.test(before) || /^\d{4}$/.test(token)) return ' '
+        return token
+      })
+      const hasSingleDigit = SINGLE_DIGIT_TOKEN.test(prose)
+      const hasDoubleDigit = TWO_DIGIT_TOKEN.test(prose)
+      if (!(hasSingleDigit && hasDoubleDigit) && !(NUMERIC_TOKEN.test(prose) && SPELLED_NUMBER_TOKEN.test(prose))) continue
       const start = matchStart(match) + raw.indexOf(sentence)
       hits.push({
-        key: 'number_format:mixed-sentence',
+        key: `number_format:mixed-sentence:${block.id}:${start}`,
         original: sentence,
         suggestion: sentence,
         block,

@@ -77,7 +77,7 @@ export type FindingDetails =
       kind: 'abbreviation'
       abbreviation: string
       expandedTerm: string
-      issueType: 'below_threshold' | 'undefined' | 'missing_first_definition' | 'ambiguous_definition'
+      issueType: 'below_threshold' | 'undefined' | 'missing_first_definition' | 'ambiguous_definition' | 'repeated_definition'
       abstractCount: number
       mainTextCount: number
       thresholdRule: string

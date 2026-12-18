@@ -27,7 +27,7 @@ export const CATEGORIES: CategoryMeta[] = [
   {
     id: 'spelling',
     number: 1,
-    label: 'Spelling',
+    label: 'Spelling and US/UK usage',
     description: 'Regional spelling, typos, and incorrect word forms',
     icon: SpellCheck,
   },
@@ -41,8 +41,8 @@ export const CATEGORIES: CategoryMeta[] = [
   {
     id: 'hyphenation',
     number: 3,
-    label: 'Hyphenation',
-    description: 'Compounds, prefixes, and recurring variants',
+    label: 'Hyphens and en dashes',
+    description: 'Compound spellings and numeric ranges',
     icon: Minus,
   },
   {

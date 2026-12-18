@@ -49,12 +49,17 @@ export function buildBlockSegments(block: DocumentBlock, findings: Finding[], mo
       })
     })
   }
-  marks.sort((a, b) => a.start - b.start)
+  // A whole-sentence advisory must not hide a smaller accepted correction.
+  const accepted = marks.filter((mark) => mark.status === 'accepted')
+  const visible = marks.filter((mark) =>
+    mark.status === 'accepted' || !accepted.some((edit) => edit.start < mark.end && edit.end > mark.start),
+  )
+  visible.sort((a, b) => a.start - b.start)
 
   const segments: PreviewSegment[] = []
   let cursor = 0
 
-  for (const mark of marks) {
+  for (const mark of visible) {
     if (mark.start < cursor) continue
 
     if (mark.start > cursor) {

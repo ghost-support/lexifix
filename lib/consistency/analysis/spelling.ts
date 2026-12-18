@@ -1,4 +1,5 @@
 import type { DocumentBlock, EditorialPreferences, Finding, SpellingStandard } from '../types'
+import { possibleTypo, variants } from './dictionary'
 import { findHits, findingFromHits, groupHits, matchCase } from './blocks'
 
 const STANDARD_LABEL: Record<SpellingStandard, string> = {
@@ -7,39 +8,18 @@ const STANDARD_LABEL: Record<SpellingStandard, string> = {
   hybrid_ize: 'Hybrid British English (-ize)',
 }
 
-interface RegionalPair {
-  british: string
-  american: string
-  suffixes: string[]
-  /** -ise/-ize verbs: the hybrid standard keeps the American -ize stem. */
-  izForm: boolean
-}
-
-// Suffixes are listed explicitly so that "analysis" and "analyses" (nouns) never match.
-const REGIONAL_PAIRS: RegionalPair[] = [
-  { british: 'colour', american: 'color', suffixes: ['', 's', 'ed', 'ing'], izForm: false },
-  { british: 'behaviour', american: 'behavior', suffixes: ['', 's', 'al'], izForm: false },
-  { british: 'centre', american: 'center', suffixes: ['', 's'], izForm: false },
-  { british: 'honour', american: 'honor', suffixes: ['', 's', 'able'], izForm: false },
-  { british: 'favour', american: 'favor', suffixes: ['', 's', 'able'], izForm: false },
-  { british: 'neighbour', american: 'neighbor', suffixes: ['', 's', 'ing'], izForm: false },
-  { british: 'travell', american: 'travel', suffixes: ['ed', 'ing', 'er', 'ers'], izForm: false },
-  { british: 'modell', american: 'model', suffixes: ['ed', 'ing', 'er', 'ers'], izForm: false },
-  { british: 'organis', american: 'organiz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'recognis', american: 'recogniz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'realis', american: 'realiz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'summaris', american: 'summariz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'prioritis', american: 'prioritiz', suffixes: ['e', 'es', 'ed', 'ing', 'ation'], izForm: true },
-  { british: 'categoris', american: 'categoriz', suffixes: ['e', 'es', 'ed', 'ing', 'ation'], izForm: true },
-  { british: 'socialis', american: 'socializ', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'normalis', american: 'normaliz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'standardis', american: 'standardiz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'utilis', american: 'utiliz', suffixes: ['e', 'es', 'ed', 'ing', 'ation', 'ations'], izForm: true },
-  { british: 'emphasis', american: 'emphasiz', suffixes: ['e', 'ed', 'ing'], izForm: true },
-  { british: 'analys', american: 'analyz', suffixes: ['e', 'ed', 'ing'], izForm: true },
-]
-
 const MISSPELLINGS: Record<string, string> = {
+  accomodation: 'accommodation',
+  accomodations: 'accommodations',
+  neccessery: 'necessary',
+  necesary: 'necessary',
+  mispell: 'misspell',
+  mispelled: 'misspelled',
+  misspelted: 'misspelled',
+  speling: 'spelling',
+  langauge: 'language',
+  grammer: 'grammar',
+  alot: 'a lot',
   recieve: 'receive',
   accomodate: 'accommodate',
   neccessary: 'necessary',
@@ -78,27 +58,16 @@ const MISSPELLING_PATTERN = new RegExp(`\\b(${Object.keys(MISSPELLINGS).join('|'
 const LESS_WITH_COUNTABLE_NOUN =
   /\bless (errors|mistakes|issues|problems|participants|studies|items|words|papers|examples|cases|teachers|students|pages|tasks|questions|steps)\b/gi
 
-function targetStem(pair: RegionalPair, standard: SpellingStandard): string {
-  if (standard === 'american') return pair.american
-  if (standard === 'british') return pair.british
-  return pair.izForm ? pair.american : pair.british
-}
-
-function regionalPattern({ british, american, suffixes }: RegionalPair): RegExp {
-  return new RegExp(`\\b(${british}|${american})(${suffixes.join('|')})\\b`, 'gi')
-}
+const WORD = /(?<![\p{L}\p{N}_])[a-z]+(?![\p{L}\p{N}_])/giu
 
 function buildRegionalFindings(blocks: DocumentBlock[], standard: SpellingStandard): Finding[] {
-  const hits = REGIONAL_PAIRS.flatMap((pair) => {
-    const target = targetStem(pair, standard)
-    return findHits(blocks, regionalPattern(pair), (match) => {
-      if (match[1].toLowerCase() === target) return null
-      const word = match[0].toLowerCase()
-      return {
-        key: `spelling:regional:${word}`,
-        suggestion: matchCase(match[0], `${target}${match[2].toLowerCase()}`),
-      }
-    })
+  const hits = findHits(blocks, WORD, ([source]) => {
+    const word = source.toLowerCase()
+    const pair = variants.get(word)
+    if (!pair) return null
+    const target = standard === 'american' || (standard === 'hybrid_ize' && pair.ize) ? pair.us : pair.uk
+    if (word === target) return null
+    return { key: `spelling:regional:${word}`, suggestion: matchCase(source, target) }
   })
 
   return groupHits(hits).map((group) =>
@@ -132,6 +101,25 @@ function buildMisspellingFindings(blocks: DocumentBlock[]): Finding[] {
   })
 }
 
+function buildDictionaryFindings(blocks: DocumentBlock[]): Finding[] {
+  const cache = new Map<string, string | null>()
+  const hits = findHits(blocks, WORD, ([source]) => {
+    const word = source.toLowerCase()
+    if (word in MISSPELLINGS || source !== word || word.length < 5) return null
+    if (!cache.has(word)) cache.set(word, possibleTypo(word))
+    const suggestion = cache.get(word)
+    return suggestion ? { key: `spelling:possible:${word}`, suggestion } : null
+  })
+  return groupHits(hits).map((group) => findingFromHits(group, {
+    category: 'spelling',
+    subcategory: 'Possible misspelling',
+    explanation: 'This word is one edit away from a common English word. Check technical terms before accepting.',
+    severity: 'low',
+    confidence: 0.7,
+    details: { kind: 'spelling', variety: 'general', issueType: 'possible typo' },
+  }))
+}
+
 function buildWordFormFindings(blocks: DocumentBlock[]): Finding[] {
   const hits = findHits(blocks, LESS_WITH_COUNTABLE_NOUN, (match) => ({
     key: 'spelling:word-form:less',
@@ -154,6 +142,7 @@ export function buildSpellingFindings(blocks: DocumentBlock[], preferences: Edit
   return [
     ...buildRegionalFindings(blocks, preferences.spelling),
     ...buildMisspellingFindings(blocks),
+    ...buildDictionaryFindings(blocks),
     ...buildWordFormFindings(blocks),
   ]
 }

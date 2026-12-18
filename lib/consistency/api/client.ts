@@ -1,5 +1,6 @@
 import { runAiReview } from './ai-review'
 import { buildBlocks, CATEGORY_RULES } from '../analysis'
+import { REFERENCES_HEADING } from '../analysis/abbreviations'
 import { CATEGORY_IDS } from '../categories'
 import { istTimestamp } from '../format'
 import type { AnalysisResult, CategoryId, EditorialPreferences, Finding, ParagraphContext, StageProgress, StageStatus } from '../types'
@@ -37,6 +38,11 @@ export function createLocalAnalysisApi(): ConsistencyApi {
   return {
     async runAnalysis({ paragraphs, paragraphContexts, wordCount, preferences, includeAi }, onProgress) {
       const blocks = buildBlocks(paragraphs, paragraphContexts)
+      // Keep the full manuscript for preview and export, with original block IDs.
+      const references = blocks.findIndex((block) =>
+        block.context?.kind !== 'table' && REFERENCES_HEADING.test(block.text.trim()),
+      )
+      const body = references < 0 ? blocks : blocks.slice(0, references)
       const progress = createProgress('queued')
       onProgress({ ...progress })
 
@@ -45,7 +51,7 @@ export function createLocalAnalysisApi(): ConsistencyApi {
         progress[id] = { status: 'running', percent: 0 }
         onProgress({ ...progress })
         await nextTask()
-        findings.push(...CATEGORY_RULES[id](blocks, preferences))
+        findings.push(...CATEGORY_RULES[id](body, preferences))
         progress[id] = { status: 'complete', percent: 100 }
         onProgress({ ...progress })
       }

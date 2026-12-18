@@ -123,6 +123,7 @@ export function acceptPendingInCategory(category: CategoryId) {
 /** Entities are only bulk-accepted once verified; identified entities need a review first. */
 export function isBulkAcceptable(finding: Finding): boolean {
   if (finding.status !== 'pending' || !finding.suggestion) return false
+  if (finding.details.kind === 'spelling' && finding.details.issueType === 'possible typo') return false
   if (finding.details.kind === 'ai') return false
   if (finding.details.kind === 'proper_noun') return finding.details.verification === 'verified'
   return true
