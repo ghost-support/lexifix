@@ -130,6 +130,7 @@ export interface Finding {
   /** Confidence from 0 to 1. */
   confidence: number
   status: FindingStatus
+  acceptance?: { source: 'category' | 'individual'; previous: FindingStatus }
   locations: FindingLocation[]
   details: FindingDetails
 }

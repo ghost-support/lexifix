@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { CATEGORY_BY_ID } from '@/lib/consistency/categories'
 import { occurrenceCount, STATUS_LABEL } from '@/lib/consistency/metrics'
@@ -8,6 +9,16 @@ import type { Finding } from '@/lib/consistency/types'
 import { cn } from '@/lib/utils'
 
 export function FindingsList({ findings, selectedId }: { findings: Finding[]; selectedId: string | null }) {
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const pane = list.current
+    const selected = pane?.querySelector('button[aria-pressed="true"]')
+    if (!pane || !selected) return
+    const bounds = pane.getBoundingClientRect()
+    const row = selected.getBoundingClientRect()
+    if (row.top < bounds.top || row.bottom > bounds.bottom) pane.scrollTop += row.top - bounds.top - 8
+  }, [selectedId])
+
   if (findings.length === 0) {
     return (
       <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
@@ -17,7 +28,7 @@ export function FindingsList({ findings, selectedId }: { findings: Finding[]; se
   }
 
   return (
-    <ul aria-label="Findings" className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto rounded-xl border bg-card p-2">
+    <ul ref={list} aria-label="Findings" className="flex h-[clamp(10rem,28vh,18rem)] flex-col gap-1 overflow-y-auto rounded-xl border bg-card p-2">
       {findings.map((finding) => {
         const isSelected = finding.id === selectedId
         return (
