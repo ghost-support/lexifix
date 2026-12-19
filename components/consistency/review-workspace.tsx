@@ -55,18 +55,18 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.shiftKey) return
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
       const target = event.target
       if (!(target instanceof HTMLElement) || target.isContentEditable ||
         target.closest('input, textarea, select, [role="textbox"], [role="dialog"]')) return
-      if (event.ctrlKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         if (!visibleFindings.length) return
         event.preventDefault()
         review.current?.focus({ preventScroll: true })
         navigate(event.key === 'ArrowRight' ? 1 : -1)
         return
       }
-      if (event.ctrlKey || !selected || selectedIndex < 0 || event.repeat) return
+      if (!selected || selectedIndex < 0 || event.repeat) return
       if (target !== document.body && !review.current?.contains(target)) return
       if (target.closest('button, a, [role="button"]')) return
       if (event.key !== 'Enter' && event.key !== 'Delete') return
