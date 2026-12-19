@@ -62,7 +62,7 @@ export function FindingDetail({ finding, position, total, onNext, onPrevious }: 
             onClick={() => void setFindingStatus([finding.id], 'rejected')}>
             Reject
           </Button>
-          <Button size="sm" className="px-1" variant="secondary" aria-keyshortcuts="Control+ArrowRight"
+          <Button size="sm" className="bg-indigo-600 px-1 text-white hover:bg-indigo-700" aria-keyshortcuts="ArrowRight"
             onClick={onNext} disabled={cannotNavigate}>
             Next suggestion
           </Button>
@@ -72,7 +72,7 @@ export function FindingDetail({ finding, position, total, onNext, onPrevious }: 
           </Button>
         </div>
         <div className="flex items-center justify-between gap-1">
-          <Button size="sm" variant="ghost" className="px-1" aria-keyshortcuts="Control+ArrowLeft"
+          <Button size="sm" variant="ghost" className="px-1" aria-keyshortcuts="ArrowLeft"
             onClick={onPrevious} disabled={cannotNavigate}>
             Previous
           </Button>
@@ -85,7 +85,7 @@ export function FindingDetail({ finding, position, total, onNext, onPrevious }: 
           </Button>
         </div>
         <p className="text-center text-xs text-muted-foreground">
-          Ctrl + ← / → navigate · Enter accepts · Delete rejects
+          ← / → navigate · Enter accepts · Delete rejects
         </p>
       </div>
       <div key={finding.id} className="flex h-[clamp(14rem,36vh,24rem)] flex-col gap-4 overflow-y-auto p-4 break-words">

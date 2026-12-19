@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next'
+import type { Metadata } from 'next'
 import { Geist, Newsreader } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
@@ -13,13 +13,18 @@ export const metadata: Metadata = {
     'Find spelling, punctuation, abbreviation, number, and proper-noun inconsistencies across a manuscript, then review each one before exporting.',
 }
 
-export const viewport: Viewport = {
-  themeColor: '#fbfaf7',
-}
+// Apply an explicit override before first paint. System mode needs no class.
+const initializeTheme = `try {
+  const theme = localStorage.getItem('lexifix-theme')
+  if (theme === 'dark' || theme === 'light') document.documentElement.classList.add(theme)
+} catch {}`
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${newsreader.variable} bg-background`}>
+    <html lang="en" suppressHydrationWarning className={`${geist.variable} ${newsreader.variable} bg-background`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
+      </head>
       <body className="font-sans antialiased">
         {children}
         <Analytics />
