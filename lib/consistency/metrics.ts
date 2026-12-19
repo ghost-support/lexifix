@@ -1,3 +1,4 @@
+import { isBulkAcceptable } from './decisions'
 import { CATEGORIES } from './categories'
 import type { CategoryId, Finding, FindingStatus } from './types'
 
@@ -26,6 +27,8 @@ export interface CategoryStats {
   findings: number
   occurrences: number
   statusCounts: Record<FindingStatus, number>
+  eligible: number
+  bulkAccepted: number
   resolved: number
 }
 
@@ -38,6 +41,8 @@ export function categoryStats(findings: Finding[]): CategoryStats[] {
       findings: inCategory.length,
       occurrences: inCategory.reduce((sum, finding) => sum + occurrenceCount(finding), 0),
       statusCounts,
+      eligible: inCategory.filter(isBulkAcceptable).length,
+      bulkAccepted: inCategory.filter((finding) => finding.acceptance?.source === 'category').length,
       resolved: statusCounts.accepted + statusCounts.rejected + statusCounts.ignored,
     }
   })

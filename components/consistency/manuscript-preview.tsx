@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { buildBlockSegments, type PreviewMode, type PreviewSegment, type SegmentTone } from '@/lib/consistency/preview'
 import { setActiveTarget, useSession } from '@/lib/consistency/store'
@@ -26,6 +26,7 @@ function locationElementId(findingId: string, locationIndex: number) {
 }
 
 export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
+  const article = useRef<HTMLElement>(null)
   const [mode, setMode] = useState<PreviewMode>('original')
   const { activeTarget, analysis } = useSession()
   const blocks = analysis.result?.blocks ?? []
@@ -35,7 +36,11 @@ export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
   useEffect(() => {
     if (!activeFindingId) return
     const element = document.getElementById(locationElementId(activeFindingId, activeLocationIndex))
-    element?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // Scroll only the manuscript. Moving the page also moves the review controls.
+    const pane = article.current
+    if (!pane || !element) return
+    pane.scrollTop += element.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      - (pane.clientHeight - element.offsetHeight) / 2
   }, [activeFindingId, activeLocationIndex])
 
   return (
@@ -67,6 +72,7 @@ export function ManuscriptPreview({ findings }: { findings: Finding[] }) {
       </div>
 
       <article
+        ref={article}
         aria-label="Manuscript text"
         className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto rounded-xl border bg-card p-6 text-[1.0625rem] leading-relaxed sm:p-8"
       >

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES } from '@/lib/consistency/categories'
 import { Button } from '@/components/ui/button'
 import { buildFindingsCsv, downloadFile } from '@/lib/consistency/export'
@@ -12,7 +12,7 @@ import {
   consistencyScore,
   type ReviewFilter,
 } from '@/lib/consistency/metrics'
-import { setActiveTarget, useSession } from '@/lib/consistency/store'
+import { setActiveTarget, setFindingStatus, useSession } from '@/lib/consistency/store'
 import type { AnalysisResult } from '@/lib/consistency/types'
 import { CorrectedDocxDownload } from './corrected-docx-download'
 import { FindingDetail } from './finding-detail'
@@ -36,11 +36,47 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
   const score = consistencyScore(result.findings, result.analyzedWordCount)
   const selectedIndex = visibleFindings.findIndex((finding) => finding.id === selected?.id)
 
-  function selectNextFinding() {
-    if (visibleFindings.length === 0) return
-    const next = visibleFindings[(selectedIndex + 1) % visibleFindings.length]
-    void setActiveTarget({ findingId: next.id, locationIndex: 0 })
+  const review = useRef<HTMLDivElement>(null)
+
+  function navigate(direction: 1 | -1) {
+    if (!visibleFindings.length) return
+    // A decision can remove the active item from a filtered list. Continue
+    // from its original position instead of jumping back to the first row.
+    const visible = new Set(visibleFindings)
+    const all = result.findings
+    const current = selected ? all.indexOf(selected) : direction === 1 ? -1 : 0
+    for (let offset = 1; offset <= all.length; offset++) {
+      const next = all[(current + direction * offset + all.length) % all.length]
+      if (!visible.has(next)) continue
+      void setActiveTarget({ findingId: next.id, locationIndex: 0 })
+      return
+    }
   }
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.shiftKey) return
+      const target = event.target
+      if (!(target instanceof HTMLElement) || target.isContentEditable ||
+        target.closest('input, textarea, select, [role="textbox"], [role="dialog"]')) return
+      if (event.ctrlKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+        if (!visibleFindings.length) return
+        event.preventDefault()
+        review.current?.focus({ preventScroll: true })
+        navigate(event.key === 'ArrowRight' ? 1 : -1)
+        return
+      }
+      if (event.ctrlKey || !selected || selectedIndex < 0 || event.repeat) return
+      if (target !== document.body && !review.current?.contains(target)) return
+      if (target.closest('button, a, [role="button"]')) return
+      if (event.key !== 'Enter' && event.key !== 'Delete') return
+      event.preventDefault()
+      if (event.key === 'Enter' && !selected.suggestion) return
+      void setFindingStatus([selected.id], event.key === 'Enter' ? 'accepted' : 'rejected')
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  })
 
   function exportCsv() {
     const documentName = manuscript?.fileName ?? 'Uploaded manuscript'
@@ -105,7 +141,17 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
 
       {manuscript && <CorrectedDocxDownload result={result} manuscript={manuscript} />}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div
+        ref={review}
+        tabIndex={-1}
+        onClick={(event) => {
+          // Return pointer users to review shortcuts. Tab-focused buttons keep native Enter.
+          if (event.detail && (event.target as HTMLElement).closest('button')) {
+            event.currentTarget.focus({ preventScroll: true })
+          }
+        }}
+        className="grid items-start gap-6 outline-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
+      >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground" role="status">
             Showing {visibleFindings.length} of {result.findings.length} findings
@@ -115,7 +161,8 @@ export function ReviewWorkspace({ result }: { result: AnalysisResult }) {
             finding={selected}
             position={selectedIndex + 1}
             total={visibleFindings.length}
-            onNext={selectNextFinding}
+            onNext={() => navigate(1)}
+            onPrevious={() => navigate(-1)}
           />
         </div>
 

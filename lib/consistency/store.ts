@@ -1,5 +1,6 @@
 import useSWR, { mutate } from 'swr'
 import { consistencyApi, createProgress } from './api/client'
+import { categoryDecision, decide, undoAcceptance } from './decisions'
 import { istTimestamp } from './format'
 import type {
   ActiveTarget,
@@ -106,27 +107,16 @@ export async function startAnalysis(preferences: EditorialPreferences, manuscrip
 export function setFindingStatus(findingIds: string[], status: FindingStatus) {
   const targets = new Set(findingIds)
   return updateFindings((findings) =>
-    findings.map((finding) => (targets.has(finding.id) ? { ...finding, status } : finding)),
+    findings.map((finding) => (targets.has(finding.id) ? decide(finding, status) : finding)),
   )
 }
 
-export function acceptPendingInCategory(category: CategoryId) {
-  return updateFindings((findings) =>
-    findings.map((finding) =>
-      finding.category === category && isBulkAcceptable(finding)
-        ? { ...finding, status: 'accepted' as const }
-        : finding,
-    ),
-  )
+export function undoAcceptedFinding(id: string) {
+  return updateFindings((findings) => findings.map((finding) => finding.id === id ? undoAcceptance(finding) : finding))
 }
 
-/** Entities are only bulk-accepted once verified; identified entities need a review first. */
-export function isBulkAcceptable(finding: Finding): boolean {
-  if (finding.status !== 'pending' || !finding.suggestion) return false
-  if (finding.details.kind === 'spelling' && finding.details.issueType === 'possible typo') return false
-  if (finding.details.kind === 'ai') return false
-  if (finding.details.kind === 'proper_noun') return finding.details.verification === 'verified'
-  return true
+export function applyCategoryDecision(category: CategoryId, undo: boolean) {
+  return updateFindings((findings) => categoryDecision(findings, category, undo))
 }
 
 export function setActiveTarget(target: ActiveTarget | null) {

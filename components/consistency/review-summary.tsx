@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { CATEGORY_BY_ID } from '@/lib/consistency/categories'
 import { formatCount } from '@/lib/consistency/format'
 import { categoryStats, countByStatus } from '@/lib/consistency/metrics'
-import { acceptPendingInCategory } from '@/lib/consistency/store'
+import { applyCategoryDecision } from '@/lib/consistency/store'
 import type { Finding } from '@/lib/consistency/types'
 
 export function ReviewSummary({
@@ -72,6 +72,7 @@ export function ReviewSummary({
             <tbody className="divide-y">
               {stats.map((stat) => {
                 const statOpen = stat.statusCounts.pending + stat.statusCounts.manual_review
+                const undo = stat.bulkAccepted > 0
                 return (
                   <tr key={stat.id}>
                     <th scope="row" className="py-2 font-normal">
@@ -79,16 +80,18 @@ export function ReviewSummary({
                     </th>
                     <td className="py-2 text-right tabular-nums">{statOpen}</td>
                     <td className="py-2 text-right tabular-nums">{stat.findings}</td>
-                    <td className="py-2 text-right">
-                      {stat.statusCounts.pending > 0 && (
+                    <td className="h-11 py-2 text-right">
+                      {undo || stat.eligible > 0 ? (
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => void acceptPendingInCategory(stat.id)}
+                          onClick={() => void applyCategoryDecision(stat.id, undo)}
                         >
-                          Accept eligible
+                          {undo ? 'Undo accepted' : 'Accept eligible'} ({undo ? stat.bulkAccepted : stat.eligible})
                         </Button>
-                      )}
+                      ) : statOpen > 0 ? (
+                        <span className="text-xs text-muted-foreground">Review individually</span>
+                      ) : null}
                     </td>
                   </tr>
                 )
